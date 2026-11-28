@@ -404,48 +404,76 @@ ICON BUTTON
     display: none;
 }
 
-/* =====================================================
-NOTIFICATION DROPDOWN - SI-GORAY ADMIN
-===================================================== */
+
+
+/* =========================================
+   NOTIFICATION - BADGE SIZE FIX
+========================================= */
 
 .notification-wrapper {
     position: relative;
+    display: inline-flex;
+    align-items: center;
+    overflow: visible;
 }
 
-/* Badge jumlah notifikasi */
 .notification-button {
     position: relative;
     flex-shrink: 0;
+    overflow: visible;
 }
 
-.notification-count {
-    position: absolute;
-    top: 3px;
-    right: 3px;
-    min-width: 15px;
-    height: 15px;
-    padding: 0 3px;
+/* Icon lonceng */
+.notification-button .material-symbols-rounded {
+    font-size: 32px;
+    line-height: 1;
+}
+
+/* Badge jumlah notifikasi */
+.notification-button .notification-count {
+    position: absolute !important;
+
+    top: -3px !important;
+    right: -5px !important;
+
+    min-width: 29px !important;
+    width: auto !important;
+    height: 22px !important;
+
+    padding: 0 4px !important;
+
     display: flex;
     align-items: center;
     justify-content: center;
+
     box-sizing: border-box;
-    border: 2px solid var(--card-bg);
-    border-radius: 999px;
-    background: var(--primary);
-    color: #fff;
-    font-family: "Inter", sans-serif;
-    font-size: 9px;
-    font-weight: 700;
-    line-height: 1;
+
+    background-color: #e31837 !important;
+    color: #ffffff !important;
+
+    border: 2px solid #ffffff !important;
+    border-radius: 999px !important;
+
+    font-family: "Inter", sans-serif !important;
+    font-size: 13px !important;
+    font-weight: 700 !important;
+    line-height: 1 !important;
+
     white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+
     pointer-events: none;
-    z-index: 2;
+    z-index: 10;
+
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
 }
 
-/* Sembunyikan badge jika tidak ada notifikasi belum dibaca */
-.notification-count[hidden] {
-    display: none;
+/* Sembunyikan jika tidak ada notifikasi */
+.notification-button .notification-count[hidden] {
+    display: none !important;
 }
+
+
 
 .notification-dropdown {
     position: absolute;
@@ -3540,6 +3568,502 @@ body.dark .event-action-delete:hover {
     border-color: var(--primary);
     background: var(--primary);
     color: var(--card-bg);
+}
+
+/* =========================================
+   EVENT CATEGORY - FORM SELECT
+========================================= */
+
+.event-form-field select#category {
+    width: 100%;
+    min-height: 44px;
+    padding: 12px 14px;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    background-color: #ffffff;
+    color: #1f2937;
+    font-family: inherit;
+    font-size: 14px;
+    outline: none;
+    cursor: pointer;
+    box-sizing: border-box;
+    color-scheme: light;
+
+    transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+/* Focus */
+.event-form-field select#category:focus {
+    border-color: #d71920;
+    box-shadow: 0 0 0 3px rgba(215, 25, 32, 0.1);
+}
+
+/* =========================================
+   EVENT CATEGORY - LIGHT MODE
+========================================= */
+
+.event-form-field select#category option {
+    background-color: #ffffff;
+    color: #1f2937;
+}
+
+/* Placeholder */
+.event-form-field select#category option[value=""] {
+    color: #6b7280;
+}
+
+/* Selected option */
+.event-form-field select#category option:checked {
+    background-color: #1967d2;
+    color: #ffffff;
+}
+
+/* =========================================
+   EVENT CATEGORY - DARK MODE
+========================================= */
+
+[data-theme="dark"] .event-form-field select#category,
+.dark .event-form-field select#category,
+body.dark-mode .event-form-field select#category {
+    background-color: #181f2b;
+    border-color: #303a48;
+    color: #f1f5f9;
+    color-scheme: dark;
+}
+
+/* Dark mode focus */
+[data-theme="dark"] .event-form-field select#category:focus,
+.dark .event-form-field select#category:focus,
+body.dark-mode .event-form-field select#category:focus {
+    border-color: #d71920;
+    box-shadow: 0 0 0 3px rgba(215, 25, 32, 0.15);
+}
+
+/* Dark mode option */
+[data-theme="dark"] .event-form-field select#category option,
+.dark .event-form-field select#category option,
+body.dark-mode .event-form-field select#category option {
+    background-color: #181f2b;
+    color: #f1f5f9;
+}
+
+/* Dark mode placeholder */
+[data-theme="dark"] .event-form-field select#category option[value=""],
+.dark .event-form-field select#category option[value=""],
+body.dark-mode .event-form-field select#category option[value=""] {
+    color: #9ca3af;
+}
+
+/* Dark mode selected option */
+[data-theme="dark"] .event-form-field select#category option:checked,
+.dark .event-form-field select#category option:checked,
+body.dark-mode .event-form-field select#category option:checked {
+    background-color: #99c5f8;
+    color: #1f2937;
+}
+
+/* =========================================
+   EVENT CATEGORY - FILTER
+========================================= */
+
+.event-category-filter {
+    min-height: 42px;
+    padding: 10px 14px;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #374151;
+    font-family: inherit;
+    font-size: 14px;
+    outline: none;
+    cursor: pointer;
+}
+
+.event-category-filter:focus {
+    border-color: #d71920;
+}
+
+.event-search-form {
+    flex-wrap: wrap;
+}
+
+/* =========================================
+   EVENT CATEGORY - BADGE
+========================================= */
+
+.event-category {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.4;
+    white-space: nowrap;
+}
+
+/* Sport */
+.event-category-sport {
+    background: #dcfce7;
+    color: #166534;
+}
+
+/* Seni */
+.event-category-seni {
+    background: #f3e8ff;
+    color: #7e22ce;
+}
+
+/* Hiburan */
+.event-category-hiburan {
+    background: #ffedd5;
+    color: #c2410c;
+}
+
+/* Event */
+.event-category-general {
+    background: #dbeafe;
+    color: #1d4ed8;
+}
+
+/* Belum dikategorikan */
+.event-category-unknown {
+    background: #f3f4f6;
+    color: #6b7280;
+}
+
+/* =========================================
+   EVENT CATEGORY - RESPONSIVE
+========================================= */
+
+@media (max-width: 768px) {
+    .event-search-form {
+        flex-wrap: wrap;
+    }
+
+    .event-category-filter {
+        width: 100%;
+    }
+
+    .event-table-wrapper {
+        overflow-x: auto;
+    }
+}
+
+/* =========================================
+   EVENT LIST HEADER - SEARCH POSITION
+========================================= */
+
+.event-list-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+}
+
+/* Form pencarian horizontal */
+.event-search-form {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 10px;
+    width: auto;
+    margin: 0;
+}
+
+/* Input pencarian */
+.event-search-form input[type="search"] {
+    width: 280px;
+    min-width: 0;
+    height: 44px;
+    min-height: 44px;
+    box-sizing: border-box;
+}
+
+/* Area tombol pencarian */
+.event-search-actions {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    gap: 8px;
+}
+
+/* Tombol Cari dan Reset */
+.event-search-form .event-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 44px;
+    min-height: 44px;
+    min-width: auto;
+    padding: 0 18px;
+    gap: 8px;
+    white-space: nowrap;
+    flex-shrink: 0;
+    box-sizing: border-box;
+}
+
+/* =========================================
+   RESPONSIVE
+========================================= */
+
+@media (max-width: 768px) {
+    .event-list-header {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 16px;
+    }
+
+    .event-search-form {
+        width: 100%;
+        flex-direction: row;
+        flex-wrap: nowrap;
+    }
+
+    .event-search-form input[type="search"] {
+        flex: 1;
+        width: 0;
+        min-width: 0;
+    }
+
+    .event-search-form .event-btn {
+        padding: 0 12px;
+    }
+}
+
+/* =========================================
+   EVENT CATEGORY TABS
+========================================= */
+
+.event-category-tabs {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 20px 18px;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.event-category-tabs::-webkit-scrollbar {
+    display: none;
+}
+
+/* Category tab */
+
+.event-category-tab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+
+    flex-shrink: 0;
+    min-height: 38px;
+    padding: 7px 14px;
+
+    background: #18212d;
+    border: 1px solid #293443;
+    border-radius: 50px;
+
+    color: #dce3ed;
+    text-decoration: none;
+
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.4;
+    white-space: nowrap;
+
+    cursor: pointer;
+
+    transition:
+        background 0.2s ease,
+        border-color 0.2s ease,
+        color 0.2s ease;
+}
+
+/* Hover */
+
+.event-category-tab:hover {
+    background: #253142;
+    border-color: #3b4758;
+    color: #ffffff;
+    text-decoration: none;
+}
+
+/* Active category */
+
+.event-category-tab.is-active {
+    background: #d71920;
+    border-color: #d71920;
+    color: #ffffff;
+}
+
+.event-category-tab.is-active:hover {
+    background: #bd151c;
+    border-color: #bd151c;
+}
+
+/* Category icon */
+
+.event-category-tab-icon {
+    font-size: 17px;
+    line-height: 1;
+    flex-shrink: 0;
+}
+
+/* Category label */
+
+.event-category-tab-label {
+    font-size: 13px;
+    font-weight: 600;
+}
+
+/* Category count */
+
+.event-category-tab-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    min-width: 22px;
+    height: 22px;
+    padding: 0 6px;
+
+    border-radius: 50px;
+    background: rgba(255, 255, 255, 0.06);
+
+    color: #cbd5e1;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+
+    box-sizing: border-box;
+}
+
+/* Active count */
+
+.event-category-tab.is-active .event-category-tab-count {
+    background: rgba(255, 255, 255, 0.2);
+    color: #ffffff;
+}
+
+/* Keyboard accessibility */
+
+.event-category-tab:focus-visible {
+    outline: 2px solid #d71920;
+    outline-offset: 3px;
+}
+
+/* =========================================
+   EVENT CATEGORY TABS - THEME FIX
+========================================= */
+
+/* LIGHT MODE - Default */
+
+.event-category-tab {
+    background: #ffffff;
+    border-color: #e2e8f0;
+    color: #374151;
+}
+
+.event-category-tab:hover {
+    background: #f1f5f9;
+    border-color: #cbd5e1;
+    color: #111827;
+}
+
+.event-category-tab-count {
+    background: #e9edf2;
+    color: #475569;
+}
+
+/* =========================================
+   DARK MODE
+========================================= */
+
+[data-theme="dark"] .event-category-tab,
+.dark .event-category-tab,
+body.dark-mode .event-category-tab {
+    background: #18212d;
+    border-color: #293443;
+    color: #dce3ed;
+}
+
+[data-theme="dark"] .event-category-tab:hover,
+.dark .event-category-tab:hover,
+body.dark-mode .event-category-tab:hover {
+    background: #253142;
+    border-color: #3b4758;
+    color: #ffffff;
+}
+
+[data-theme="dark"] .event-category-tab-count,
+.dark .event-category-tab-count,
+body.dark-mode .event-category-tab-count {
+    background: rgba(255, 255, 255, 0.06);
+    color: #cbd5e1;
+}
+
+/* =========================================
+   ACTIVE CATEGORY - ALL THEMES
+========================================= */
+
+.event-category-tabs .event-category-tab.is-active {
+    background: #d71920;
+    border-color: #d71920;
+    color: #ffffff;
+}
+
+.event-category-tabs .event-category-tab.is-active:hover {
+    background: #bd151c;
+    border-color: #bd151c;
+    color: #ffffff;
+}
+
+.event-category-tabs .event-category-tab.is-active .event-category-tab-count {
+    background: rgba(255, 255, 255, 0.2);
+    color: #ffffff;
+}
+
+/* Icon mengikuti warna teks kategori */
+
+.event-category-tab-icon,
+.event-category-tab-label {
+    color: inherit;
+}
+
+/* =========================================
+   EVENT CATEGORY TABS - RESPONSIVE
+========================================= */
+
+@media (max-width: 768px) {
+    .event-category-tabs {
+        gap: 7px;
+        padding: 10px 14px 16px;
+    }
+
+    .event-category-tab {
+        min-height: 36px;
+        padding: 7px 12px;
+        gap: 6px;
+    }
+
+    .event-category-tab-label {
+        font-size: 12px;
+    }
+
+    .event-category-tab-icon {
+        font-size: 16px;
+    }
+
+    .event-category-tab-count {
+        min-width: 20px;
+        height: 20px;
+        font-size: 10px;
+    }
 }
 
 /* ==================================================

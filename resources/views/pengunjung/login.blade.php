@@ -3,28 +3,70 @@
 @section('title', 'Login Pengunjung - SI-GORAY')
 
 @section('content')
-<main id="visitor-login" data-next="{{ $next }}" data-request-url="{{ route('pengunjung.web-auth.request-otp') }}" data-verify-url="{{ route('pengunjung.web-auth.verify-otp') }}" style="max-width:460px;margin:64px auto;padding:24px;font-family:inherit;">
-    <h1>Login Pengunjung</h1>
-    <p>Masukkan email untuk menerima kode OTP. Kode berlaku selama 5 menit.</p>
+<main
+    id="visitor-login"
+    class="visitor-login-page"
+    data-next="{{ $next }}"
+    data-request-url="{{ route('pengunjung.web-auth.request-otp') }}"
+    data-verify-url="{{ route('pengunjung.web-auth.verify-otp') }}"
+>
 
-    <form id="visitor-login-form" novalidate>
-        @csrf
-        <div style="margin:20px 0;">
-            <label for="visitor-email" style="display:block;margin-bottom:8px;">Email</label>
-            <input id="visitor-email" type="email" autocomplete="email" required maxlength="255" placeholder="nama@email.com" style="display:block;width:100%;box-sizing:border-box;padding:12px;" />
-        </div>
+<section class="visitor-login-visual" aria-label="Informasi MAJA-TIX">
 
-        <div id="visitor-otp-section" hidden style="margin:20px 0;">
-            <label for="visitor-otp" style="display:block;margin-bottom:8px;">Kode OTP (6 angka)</label>
-            <input id="visitor-otp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" placeholder="123456" style="display:block;width:100%;box-sizing:border-box;padding:12px;" />
-            <p style="font-size:0.9em;">Belum menerima kode? <button id="visitor-resend" type="button">Kirim ulang OTP</button> (jeda pengiriman 60 detik).</p>
-        </div>
+    <h1>Selamat Datang di MAJA-TIX</h1>
 
-        <p id="visitor-message" role="status" aria-live="polite"></p>
-        <button id="visitor-submit" type="submit" style="padding:12px 20px;cursor:pointer;">Kirim Kode OTP</button>
-    </form>
+    <p>
+        Sistem Registrasi dan Pemesanan Tiket
+        GOR Kota Mojokerto.
+    </p>
 
-    <p><a href="{{ $next }}">Kembali ke halaman sebelumnya</a></p>
+    <!-- ILUSTRASI GOR -->
+    <img
+        src="{{ asset('storage/images/Vector-Gor.png') }}"
+        alt="Ilustrasi GOR Seni Majapahit"
+        class="visitor-login-illustration"
+        loading="eager"
+    >
+
+</section>
+
+
+        <section class="visitor-login-form-panel" aria-labelledby="visitor-login-title">
+            <div class="visitor-login-content">
+                <div class="visitor-login-heading">
+                    <h2 id="visitor-login-title">Login Pengunjung</h2>
+                    <p>Masukkan email untuk menerima kode OTP. Kode berlaku selama 5 menit.</p>
+                </div>
+
+                <form id="visitor-login-form" novalidate>
+                    @csrf
+                    <div class="visitor-field">
+                        <label for="visitor-email">Alamat Email</label>
+                        <input id="visitor-email" type="email" autocomplete="email" required maxlength="255" placeholder="nama@email.com">
+                    </div>
+
+                    <div id="visitor-otp-section" class="visitor-otp-section" hidden>
+                        <div class="visitor-field">
+                            <label for="visitor-otp">Kode OTP (6 angka)</label>
+                            <input id="visitor-otp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" placeholder="123456">
+                        </div>
+                        <p class="visitor-otp-note">
+                            Belum menerima kode?
+                            <button id="visitor-resend" class="visitor-resend" type="button">Kirim ulang OTP</button>
+                            (jeda pengiriman 60 detik).
+                        </p>
+                    </div>
+
+                    <p id="visitor-message" class="visitor-login-message" role="status" aria-live="polite"></p>
+                    <button id="visitor-submit" class="visitor-login-button" type="submit">Kirim Kode OTP</button>
+                </form>
+
+                <div class="visitor-login-footer">
+                    <p><a href="{{ $next }}" class="visitor-back-link">Kembali ke halaman sebelumnya</a></p>
+                </div>
+            </div>
+        </section>
+    </div>
 </main>
 <script src="{{ asset('js/pengunjung-login.js') }}" defer></script>
 @endsection

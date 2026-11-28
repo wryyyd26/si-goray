@@ -22,6 +22,7 @@ class Event extends Model
         'nama_event',
         'deskripsi',
         'gambar',
+        'category',
         'status',
     ];
 

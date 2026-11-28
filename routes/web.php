@@ -10,6 +10,8 @@ use App\Http\Controllers\Admin\ArGuideController;
 use App\Http\Controllers\ArGuidePublicController;
 use App\Http\Controllers\Api\EventController as ApiEventController;
 use App\Http\Controllers\Web\EventPageController;
+use App\Http\Controllers\Pengunjung\VisitorQrTicketPageController;
+use App\Http\Controllers\Admin\PetugasGerbangController;
 
 // PENGUNJUNG WEB AUTH (OTP existing, Laravel session; tidak mengubah UI)
 Route::prefix('pengunjung/web-auth')->name('pengunjung.web-auth.')->group(function () {
@@ -25,19 +27,25 @@ Route::prefix('pengunjung/web-auth')->name('pengunjung.web-auth.')->group(functi
     ->prefix('pengunjung/web-booking')
     ->name('pengunjung.web-booking.')
     ->group(function () {
-        \Illuminate\Support\Facades\Route::get('/identities',
-            [\App\Http\Controllers\Web\PengunjungWebBookingController::class, 'identities'])
+        \Illuminate\Support\Facades\Route::get(
+            '/identities',
+            [\App\Http\Controllers\Web\PengunjungWebBookingController::class, 'identities']
+        )
             ->name('identities');
-        \Illuminate\Support\Facades\Route::post('/identities',
-            [\App\Http\Controllers\Web\PengunjungWebBookingController::class, 'registerIdentity'])
+        \Illuminate\Support\Facades\Route::post(
+            '/identities',
+            [\App\Http\Controllers\Web\PengunjungWebBookingController::class, 'registerIdentity']
+        )
             ->name('identities.store');
-        \Illuminate\Support\Facades\Route::post('/bookings',
-            [\App\Http\Controllers\Web\PengunjungWebBookingController::class, 'createBooking'])
+        \Illuminate\Support\Facades\Route::post(
+            '/bookings',
+            [\App\Http\Controllers\Web\PengunjungWebBookingController::class, 'createBooking']
+        )
             ->name('bookings.store');
     });
 
 
-// Halaman login pengunjung fungsional; tidak menyentuh UI event milik Daffa.
+// Halaman login pengunjung fungsional;
 Route::get('/pengunjung/login', function (Request $request) {
     $next = (string) $request->query('next', '/events');
     $allowedPaths = [
@@ -53,12 +61,14 @@ Route::get('/pengunjung/login', function (Request $request) {
 
     // Hanya izinkan tujuan internal yang dikenal; cegah open redirect.
     $path = parse_url($next, PHP_URL_PATH);
-    if (!str_starts_with($next, '/')
+    if (
+        !str_starts_with($next, '/')
         || str_starts_with($next, '//')
         || str_contains($next, '\\')
         || preg_match('/[\x00-\x1F\x7F]/', $next)
         || !is_string($path)
-        || !in_array($path, $allowedPaths, true)) {
+        || !in_array($path, $allowedPaths, true)
+    ) {
         $next = '/events';
     }
 
@@ -135,7 +145,7 @@ Route::post('/event/futsal/pesan-tiket', function (Request $request) {
     $payload = $response->getData(true);
 
     $event = collect($payload['data'] ?? [])->first(
-        fn ($item) => (string) ($item['id'] ?? '') === (string) $data['event_id']
+        fn($item) => (string) ($item['id'] ?? '') === (string) $data['event_id']
     );
 
     if (!$event) {
@@ -223,7 +233,7 @@ Route::post('/event/futsal/pesan-tiket-luar', function (Request $request) {
     $payload = $response->getData(true);
 
     $event = collect($payload['data'] ?? [])->first(
-        fn ($item) => (string) ($item['id'] ?? '') === (string) $data['event_id']
+        fn($item) => (string) ($item['id'] ?? '') === (string) $data['event_id']
     );
 
     if (!$event) {
@@ -251,42 +261,41 @@ Route::post('/event/futsal/pesan-tiket-luar', function (Request $request) {
     );
 
     // Ambil harga numerik dari data event API.
-// Ambil harga numerik dari API.
-$harga = (float) ($event['price_amount'] ?? 0);
+    // Ambil harga numerik dari API.
+    $harga = (float) ($event['price_amount'] ?? 0);
 
-// Biaya layanan.
-$biayaLayanan = 1000;
+    // Biaya layanan.
+    $biayaLayanan = 1000;
 
-// Hitung total pembayaran.
-$total = $harga + $biayaLayanan;
+    // Hitung total pembayaran.
+    $total = $harga + $biayaLayanan;
 
-$request->session()->put('detail_pemesanan', [
-    'event_id' => $event['id'],
-    'event_title' => $event['title'] ?? 'Event',
-    'event_description' => $event['description'] ?? '',
-    'event_image' => $image,
-    'event_date' => $schedule['date'] ?? 'Jadwal belum tersedia',
-    'event_time' => $schedule['start_time'] ?? 'Waktu belum tersedia',
-    'event_location' => $event['location'] ?? 'GOR A. Yani, Kota Mojokerto',
+    $request->session()->put('detail_pemesanan', [
+        'event_id' => $event['id'],
+        'event_title' => $event['title'] ?? 'Event',
+        'event_description' => $event['description'] ?? '',
+        'event_image' => $image,
+        'event_date' => $schedule['date'] ?? 'Jadwal belum tersedia',
+        'event_time' => $schedule['start_time'] ?? 'Waktu belum tersedia',
+        'event_location' => $event['location'] ?? 'GOR A. Yani, Kota Mojokerto',
 
-    // Simpan harga numerik dari database/API.
-    'event_price' => $event['price'] ?? 'Harga belum tersedia',
-    'event_price_amount' => $harga,
+        // Simpan harga numerik dari database/API.
+        'event_price' => $event['price'] ?? 'Harga belum tersedia',
+        'event_price_amount' => $harga,
 
-    'nama_lengkap' => $data['nama_lengkap'],
-    'nik' => $data['nik'],
-    'alamat_ktp' => $data['alamat_ktp'],
-    'email' => $data['email'],
-    'nomor_hp' => $data['nomor_hp'],
+        'nama_lengkap' => $data['nama_lengkap'],
+        'nik' => $data['nik'],
+        'alamat_ktp' => $data['alamat_ktp'],
+        'email' => $data['email'],
+        'nomor_hp' => $data['nomor_hp'],
 
-    'subtotal' => $harga,
-    'biaya_layanan' => $biayaLayanan,
-    'total_pembayaran' => $total,
-    'jenis_pemesan' => 'luar-kota',
-]);
+        'subtotal' => $harga,
+        'biaya_layanan' => $biayaLayanan,
+        'total_pembayaran' => $total,
+        'jenis_pemesan' => 'luar-kota',
+    ]);
 
     return redirect()->route('events.detail-luar');
-
 })->middleware(\App\Http\Middleware\EnsureVisitorBookingLogin::class)->name('events.pesan-tiket-luar.simpan');
 
 
@@ -300,47 +309,120 @@ Route::get('/event/futsal/detail-pemesanan-luar', function () {
 
 
 Route::get('/events', function (Request $request) {
+    /*
+    |--------------------------------------------------------------------------
+    | Parameter pencarian dan kategori
+    |--------------------------------------------------------------------------
+    */
     $search = trim((string) $request->query('q', ''));
-    $category = trim((string) $request->query('category', 'Semua'));
+    $categoryQuery = trim((string) $request->query('category', 'Semua'));
+    $categorySlug = mb_strtolower($categoryQuery);
+
+    // Kategori resmi yang digunakan oleh admin, API, dan halaman pengunjung.
+    $categoryLabels = [
+        'sport' => 'Sport',
+        'seni' => 'Seni',
+        'hiburan' => 'Hiburan',
+        'event' => 'Event',
+    ];
+
+    $selectedCategory = ($categorySlug === '' || $categorySlug === 'semua')
+        ? 'Semua'
+        : ($categoryLabels[$categorySlug] ?? ucfirst($categoryQuery));
 
     try {
+        /*
+        |--------------------------------------------------------------------------
+        | Ambil daftar event dari API
+        |--------------------------------------------------------------------------
+        */
         $response = app(ApiEventController::class)->index($request);
+
         if ($response->getStatusCode() !== 200) {
             throw new \RuntimeException('Gagal mengambil data event.');
         }
+
         $payload = $response->getData(true);
-        if (($payload['success'] ?? null) !== true || !is_array($payload['data'] ?? null)) {
+
+        if (
+            ($payload['success'] ?? false) !== true ||
+            !is_array($payload['data'] ?? null)
+        ) {
             throw new \RuntimeException('Format data event tidak sesuai.');
         }
-        $events = collect($payload['data'])->map(function (array $event) {
-            return [
-                'id' => $event['id'] ?? '',
-                'title' => $event['title'] ?? 'Event',
-                'description' => $event['description'] ?? '',
-                'image' => $event['image_url'] ?? $event['image'] ?? 'images/events/futsal.jpg',
-                'category' => $event['category'] ?? 'Event',
-                'remaining' => (int) ($event['remaining'] ?? 0),
-                'total' => (int) ($event['total'] ?? 0),
-                'price' => $event['price'] ?? null,
-                'price_amount' => $event['price_amount'] ?? null,
-            ];
-        });
+
+        /*
+        |--------------------------------------------------------------------------
+        | Mapping respons API ke format yang digunakan Blade
+        |--------------------------------------------------------------------------
+        | Field category wajib ikut dipetakan. Tanpa ini, halaman user tidak
+        | mempunyai data kategori untuk ditampilkan maupun difilter.
+        */
+        $events = collect($payload['data'])->map(
+            function (array $event) use ($categoryLabels) {
+                $categorySlug = mb_strtolower(
+                    trim((string) ($event['category'] ?? 'event'))
+                );
+
+                $categoryLabel = $categoryLabels[$categorySlug] ?? 'Event';
+
+                return [
+                    'id' => $event['id'] ?? '',
+                    'title' => $event['title'] ?? 'Event',
+                    'description' => $event['description'] ?? '',
+                    'image' => $event['image_url']
+                        ?? $event['image']
+                        ?? 'images/events/futsal.jpg',
+                    'category' => $categoryLabel,
+                    'remaining' => (int) ($event['remaining'] ?? 0),
+                    'total' => (int) ($event['total'] ?? 0),
+                    'price' => $event['price'] ?? null,
+                    'price_amount' => $event['price_amount'] ?? null,
+                ];
+            }
+        );
+
+        /*
+        |--------------------------------------------------------------------------
+        | Filter nama event
+        |--------------------------------------------------------------------------
+        */
         if ($search !== '') {
-            $events = $events->filter(fn (array $event) =>
-                str_contains(mb_strtolower($event['title']), mb_strtolower($search))
+            $searchSlug = mb_strtolower($search);
+
+            $events = $events->filter(
+                fn (array $event) => str_contains(
+                    mb_strtolower((string) $event['title']),
+                    $searchSlug
+                )
             );
         }
-        if ($category !== '' && $category !== 'Semua') {
-            $events = $events->filter(fn (array $event) => $event['category'] === $category);
+
+        /*
+        |--------------------------------------------------------------------------
+        | Filter kategori
+        |--------------------------------------------------------------------------
+        */
+        if ($categorySlug !== '' && $categorySlug !== 'semua') {
+            $events = $events->filter(
+                fn (array $event) => mb_strtolower(
+                    (string) $event['category']
+                ) === $categorySlug
+            );
         }
+
         return view('events', [
             'events' => $events->values(),
-            'selectedCategory' => $category ?: 'Semua',
+            'selectedCategory' => $selectedCategory,
             'search' => $search,
         ]);
     } catch (\Throwable $e) {
         report($e);
-        return response('Daftar event sementara tidak tersedia.', 503);
+
+        return response(
+            'Daftar event sementara tidak tersedia.',
+            503
+        );
     }
 })->name('events.index');
 
@@ -350,7 +432,7 @@ Route::get('/about', function () {
 Route::post('/contact', [\App\Http\Controllers\Web\ContactMessageController::class, 'store'])->middleware('throttle:5,1')->name('contact.submit');
 
 
-Route::post('/contact', [\App\Http\Controllers\Web\ContactMessageController::class, 'store'])->middleware('throttle:5,1')->name('contact.submit');
+
 
 Route::get('/contact', function () {
     return view('contact');
@@ -365,11 +447,11 @@ Route::get('/pembayaran/luar-kota', function () {
         return redirect()->route('events.pesan-tiket-luar');
     }
 
-   $subtotal = (float) ($detail['subtotal'] ?? $detail['event_price_amount'] ?? 0);
+    $subtotal = (float) ($detail['subtotal'] ?? $detail['event_price_amount'] ?? 0);
 
-$biayaLayanan = (float) ($detail['biaya_layanan'] ?? 1000);
+    $biayaLayanan = (float) ($detail['biaya_layanan'] ?? 1000);
 
-$total = $subtotal + $biayaLayanan;
+    $total = $subtotal + $biayaLayanan;
 
     return view('pembayaran', [
         'detail' => $detail,
@@ -472,7 +554,6 @@ Route::post('/pembayaran/midtrans', function (Request $request) {
     ]);
 
     return back();
-
 })->name('pembayaran.midtrans');
 
 // Panduan publik SI-GORAY
@@ -480,6 +561,11 @@ Route::get('/panduan-ar', function () {
     return view('ar.index');
 })->name('guides.index');
 
+//route untuk menampilkan tiket QR pengunjung
+Route::get(
+    '/pengunjung/booking/{booking}/tiket',
+    [VisitorQrTicketPageController::class, 'show']
+)->name('pengunjung.booking.ticket');
 
 /*
 |--------------------------------------------------------------------------
@@ -505,14 +591,14 @@ Route::prefix('admin')->name('admin.')->middleware(\App\Http\Middleware\EnsureSi
     */
 
     Route::get('/', [
-    \App\Http\Controllers\Admin\AdminDashboardController::class,
-    'index',
-])->name('dashboard');
+        \App\Http\Controllers\Admin\AdminDashboardController::class,
+        'index',
+    ])->name('dashboard');
 
     Route::post('/reguler', [
-    RegularSlotController::class,
-    'store',
-])->name('reguler.store');
+        RegularSlotController::class,
+        'store',
+    ])->name('reguler.store');
 
 
     /*
@@ -536,7 +622,7 @@ Route::prefix('admin')->name('admin.')->middleware(\App\Http\Middleware\EnsureSi
         'store',
     ])->name('reguler.generate-bulanan');
 
-        // Atur kapasitas tribun dan kuota 6 sesi per tanggal.
+    // Atur kapasitas tribun dan kuota 6 sesi per tanggal.
     Route::post('/reguler/kuota-harian', [
         \App\Http\Controllers\Admin\DailyRegularQuotaController::class,
         'store',
@@ -546,33 +632,32 @@ Route::prefix('admin')->name('admin.')->middleware(\App\Http\Middleware\EnsureSi
         RegularSlotController::class,
         'edit',
     ])->where('date', '\d{4}-\d{2}-\d{2}')
-      ->name('reguler.edit');
+        ->name('reguler.edit');
 
     Route::put('/reguler/{date}', [
         RegularSlotController::class,
         'update',
     ])->where('date', '\d{4}-\d{2}-\d{2}')
-      ->name('reguler.update');
+        ->name('reguler.update');
 
 
-// Edit satu slot reguler berdasarkan UUID.
-Route::get(
-    '/reguler/slots/{slotId}/edit',
-    [RegularSlotController::class, 'editById']
-)
-    ->whereUuid('slotId')
-    ->name('reguler.slots.edit');
+    // Edit satu slot reguler berdasarkan UUID.
+    Route::get(
+        '/reguler/slots/{slotId}/edit',
+        [RegularSlotController::class, 'editById']
+    )
+        ->whereUuid('slotId')
+        ->name('reguler.slots.edit');
 
-// Simpan perubahan satu slot reguler berdasarkan UUID.
-Route::put(
-    '/reguler/slots/{slotId}',
-    [RegularSlotController::class, 'updateById']
-)
-    ->whereUuid('slotId')
-    ->name('reguler.slots.update');
+    // Simpan perubahan satu slot reguler berdasarkan UUID.
+    Route::put(
+        '/reguler/slots/{slotId}',
+        [RegularSlotController::class, 'updateById']
+    )
+        ->whereUuid('slotId')
+        ->name('reguler.slots.update');
 
-    // Tarif reguler: sudah berada dalam prefix "admin" dan name "admin.".
-    // Catatan: otorisasi Admin perlu diterapkan setelah mekanisme login Admin siap.
+    // Tarif reguler: dilindungi middleware EnsureSiGorayAdmin pada group ini.
     Route::put('/reguler/tarif', [\App\Http\Controllers\Admin\RegularTariffController::class, 'update'])
         ->name('reguler.tarif.update');
 
@@ -586,14 +671,14 @@ Route::put(
     */
 
     Route::get('/booking', [
-    \App\Http\Controllers\Admin\BookingManagementController::class,
-    'index',
-])->name('booking.pemesanan');
+        \App\Http\Controllers\Admin\BookingManagementController::class,
+        'index',
+    ])->name('booking.pemesanan');
 
-Route::get('/booking/{booking}', [
-    \App\Http\Controllers\Admin\BookingManagementController::class,
-    'show',
-])->whereUuid('booking')->name('booking.show');
+    Route::get('/booking/{booking}', [
+        \App\Http\Controllers\Admin\BookingManagementController::class,
+        'show',
+    ])->whereUuid('booking')->name('booking.show');
 
 
     /*
@@ -604,15 +689,15 @@ Route::get('/booking/{booking}', [
     */
 
 
-Route::get('/payments', [
-    \App\Http\Controllers\Admin\PaymentManagementController::class,
-    'index',
-])->name('payment.pembayaran');
+    Route::get('/payments', [
+        \App\Http\Controllers\Admin\PaymentManagementController::class,
+        'index',
+    ])->name('payment.pembayaran');
 
-Route::get('/payments/{payment}', [
-    \App\Http\Controllers\Admin\PaymentManagementController::class,
-    'show',
-])->whereUuid('payment')->name('payment.show');
+    Route::get('/payments/{payment}', [
+        \App\Http\Controllers\Admin\PaymentManagementController::class,
+        'show',
+    ])->whereUuid('payment')->name('payment.show');
 
 
 
@@ -623,7 +708,7 @@ Route::get('/payments/{payment}', [
     */
 
 
-Route::get('/users', [\App\Http\Controllers\Admin\AdminUserController::class, 'index'])->name('user.index');
+    Route::get('/users', [\App\Http\Controllers\Admin\AdminUserController::class, 'index'])->name('user.index');
     Route::get('/users/{user}', [\App\Http\Controllers\Admin\AdminUserController::class, 'show'])->whereUuid('user')->name('user.detail');
 
 
@@ -634,25 +719,25 @@ Route::get('/users', [\App\Http\Controllers\Admin\AdminUserController::class, 'i
     |--------------------------------------------------------------------------
     */
 
-Route::get(
-    '/saran-masukan',
-    [\App\Http\Controllers\Admin\AdminSaranMasukanController::class, 'index']
-)->name('saran-masukan.index');
+    Route::get(
+        '/saran-masukan',
+        [\App\Http\Controllers\Admin\AdminSaranMasukanController::class, 'index']
+    )->name('saran-masukan.index');
 
-Route::get(
-    '/saran-masukan/{saranMasukan}',
-    [\App\Http\Controllers\Admin\AdminSaranMasukanController::class, 'detail']
-)->name('saran-masukan.detail');
+    Route::get(
+        '/saran-masukan/{saranMasukan}',
+        [\App\Http\Controllers\Admin\AdminSaranMasukanController::class, 'detail']
+    )->name('saran-masukan.detail');
 
-Route::patch(
-    '/saran-masukan/{saranMasukan}/status',
-    [\App\Http\Controllers\Admin\AdminSaranMasukanController::class, 'updateStatus']
-)->name('saran-masukan.update-status');
+    Route::patch(
+        '/saran-masukan/{saranMasukan}/status',
+        [\App\Http\Controllers\Admin\AdminSaranMasukanController::class, 'updateStatus']
+    )->name('saran-masukan.update-status');
 
-Route::delete(
-    '/saran-masukan/{saranMasukan}',
-    [\App\Http\Controllers\Admin\AdminSaranMasukanController::class, 'destroy']
-)->name('saran-masukan.destroy');
+    Route::delete(
+        '/saran-masukan/{saranMasukan}',
+        [\App\Http\Controllers\Admin\AdminSaranMasukanController::class, 'destroy']
+    )->name('saran-masukan.destroy');
 
 
     /*
@@ -676,10 +761,10 @@ Route::delete(
         ->name('notifications.read-all');
     Route::post('/notifications/{notification}/read', [\App\Http\Controllers\Admin\AdminNotificationController::class, 'read'])
         ->whereUuid('notification')->name('notifications.read');
-   Route::get('/reports', [
-    \App\Http\Controllers\Admin\AdminReportController::class,
-    'index'
-])->name('report.index');
+    Route::get('/reports', [
+        \App\Http\Controllers\Admin\AdminReportController::class,
+        'index'
+    ])->name('report.index');
 
     Route::get('/reports/export/{format}', [\App\Http\Controllers\Admin\AdminReportController::class, 'export'])
         ->whereIn('format', ['excel', 'pdf'])
@@ -717,6 +802,27 @@ Route::delete(
         'update',
     ])->name('events.update');
 
+
+    /*
+    |--------------------------------------------------------------------------
+    | Kelola Petugas Gerbang — hanya admin (EnsureSiGorayAdmin)
+    |--------------------------------------------------------------------------
+    | Prefix dan nama "admin." sudah ditetapkan oleh route group di atas.
+    */
+    Route::get('/petugas-gerbang', [PetugasGerbangController::class, 'index'])
+        ->name('petugas-gerbang.index');
+
+    Route::get('/petugas-gerbang/{petugas}', [PetugasGerbangController::class, 'show'])
+        ->whereUuid('petugas')->name('petugas-gerbang.show');
+
+    Route::post('/petugas-gerbang', [PetugasGerbangController::class, 'store'])
+        ->name('petugas-gerbang.store');
+
+    Route::put('/petugas-gerbang/{petugas}', [PetugasGerbangController::class, 'update'])
+        ->whereUuid('petugas')->name('petugas-gerbang.update');
+
+    Route::patch('/petugas-gerbang/{petugas}/status', [PetugasGerbangController::class, 'toggleStatus'])
+        ->whereUuid('petugas')->name('petugas-gerbang.status');
 });
 
 // Adapter fungsional form Daffa -> identitas -> BookingService (status tetap DRAFT).
@@ -765,8 +871,10 @@ Route::get('/pengunjung/booking/{booking}/qr.svg', [\App\Http\Controllers\Web\Ev
 
 
 // Rekonsiliasi server-side pembayaran dari sesi web pengunjung (CSRF + throttling).
-Route::post('/pengunjung/booking/{booking}/payment/sync',
-    [\App\Http\Controllers\Web\WebPaymentReconciliationController::class, 'sync'])
+Route::post(
+    '/pengunjung/booking/{booking}/payment/sync',
+    [\App\Http\Controllers\Web\WebPaymentReconciliationController::class, 'sync']
+)
     ->middleware([\App\Http\Middleware\EnsureVisitorBookingLogin::class, 'throttle:3,1'])
     ->whereUuid('booking')->name('booking.payment.sync');
 

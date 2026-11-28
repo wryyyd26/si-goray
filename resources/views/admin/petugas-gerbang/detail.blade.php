@@ -10,7 +10,7 @@
         {{-- HEADER --}}
         <div class="officer-detail-header">
             <div>
-                <a href="{{ route('preview.petugas-gerbang') }}" class="officer-back-link">
+                <a href="{{ route('admin.petugas-gerbang.index') }}" class="officer-back-link">
                     <span class="material-symbols-rounded">arrow_back</span>
                     Kembali ke Daftar Petugas
                 </a>
@@ -20,7 +20,7 @@
             </div>
 
             <span class="officer-detail-id">
-                ID Petugas #{{ str_pad($item['id'], 3, '0', STR_PAD_LEFT) }}
+                ID Petugas #{{ substr((string) $item['id'], 0, 8) }}
             </span>
         </div>
 
@@ -135,7 +135,7 @@
 
                     <div class="officer-detail-item">
                         <span>Tanggal Pendaftaran</span>
-                        <strong>{{ $item['created_at'] }}</strong>
+                        <strong>{{ $item['created_at'] ?? 'Tidak tersedia' }}</strong>
                     </div>
 
                 </div>

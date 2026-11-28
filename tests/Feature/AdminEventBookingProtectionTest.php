@@ -38,6 +38,7 @@ class AdminEventBookingProtectionTest extends TestCase
         return array_merge([
             'name' => 'Event Proteksi Booking',
             'description' => 'Pengujian perlindungan data',
+            'category' => 'event',
             'date' => self::DATE,
             'start_time' => '10:00',
             'end_time' => '12:00',

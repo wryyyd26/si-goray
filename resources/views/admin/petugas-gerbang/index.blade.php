@@ -5,55 +5,12 @@
 
 @section('content')
 
-    @php
-        /*
-    |--------------------------------------------------------------------------
-    | DUMMY DATA
-    |--------------------------------------------------------------------------
-    | Data ini hanya untuk preview UI.
-    | Nantinya akan diganti dengan data dari backend Yudha.
-    */
-        $petugas = [
-            [
-                'id' => 1,
-                'nama' => 'Andi Pratama',
-                'username' => 'andi.gate',
-                'email' => 'andi@example.com',
-                'no_hp' => '081234567890',
-                'aktif' => true,
-            ],
-            [
-                'id' => 2,
-                'nama' => 'Budi Santoso',
-                'username' => 'budi.gate',
-                'email' => 'budi@example.com',
-                'no_hp' => '081298765432',
-                'aktif' => true,
-            ],
-            [
-                'id' => 3,
-                'nama' => 'Citra Lestari',
-                'username' => 'citra.gate',
-                'email' => 'citra@example.com',
-                'no_hp' => '085712345678',
-                'aktif' => false,
-            ],
-            [
-                'id' => 4,
-                'nama' => 'Dimas Saputra',
-                'username' => 'dimas.gate',
-                'email' => 'dimas@example.com',
-                'no_hp' => '082112223333',
-                'aktif' => true,
-            ],
-        ];
+    {{-- Data $petugas dan statistik disediakan oleh Admin\PetugasGerbangController@index. --}}
+    {{-- Struktur HTML/CSS frontend dipertahankan. --}}
 
-        $totalPetugas = count($petugas);
-        $petugasAktif = count(array_filter($petugas, fn($item) => $item['aktif']));
-        $petugasNonaktif = $totalPetugas - $petugasAktif;
-    @endphp
-
-    <div class="officer-page">
+    <div class="officer-page" id="officerPage"
+        data-store-url="{{ route('admin.petugas-gerbang.store') }}"
+        data-csrf-token="{{ csrf_token() }}">
 
         {{-- HEADER --}}
         <div class="officer-page-header">
@@ -152,6 +109,8 @@
                     <tbody id="officerTableBody">
                         @foreach ($petugas as $item)
                             <tr class="officer-row" data-id="{{ $item['id'] }}"
+                                data-update-url="{{ route('admin.petugas-gerbang.update', $item['id']) }}"
+                                data-status-url="{{ route('admin.petugas-gerbang.status', $item['id']) }}"
                                 data-status="{{ $item['aktif'] ? 'active' : 'inactive' }}">
                                 <td>
                                     <div class="officer-identity">
@@ -182,7 +141,7 @@
                                     <div class="officer-actions">
 
                                         {{-- Detail: tetap mengikuti halaman detail yang sudah dibuat --}}
-                                        <a href="{{ route('preview.petugas-gerbang.detail', $item['id']) }}"
+                                        <a href="{{ route('admin.petugas-gerbang.show', $item['id']) }}"
                                             class="officer-action-btn" title="Detail petugas">
                                             <span class="material-symbols-rounded">visibility</span>
                                         </a>
@@ -209,7 +168,7 @@
                             </tr>
                         @endforeach
 
-                        <tr id="officerEmptyState" style="display: none;">
+                        <tr id="officerEmptyState" style="{{ $totalPetugas > 0 ? 'display: none;' : '' }}">
                             <td colspan="6" class="officer-empty-state">
                                 <span class="material-symbols-rounded">search_off</span>
                                 <p>Petugas tidak ditemukan.</p>
@@ -318,7 +277,7 @@
                     Batal
                 </button>
 
-                <button type="button" class="officer-btn-primary" disabled>
+                <button type="button" class="officer-btn-primary" id="saveOfficerCreate">
                     <span class="material-symbols-rounded">person_add</span>
                     Simpan Petugas
                 </button>

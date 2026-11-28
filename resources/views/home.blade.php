@@ -1,4 +1,3 @@
-
 @extends('layouts.app')
 
 @section('content')
@@ -6,7 +5,7 @@
 @include('components.navbar')
 
 {{-- =====================================================
-     HERO SECTION
+    HERO SECTION
 ===================================================== --}}
 <section class="hero-section">
     <div class="hero-container">
@@ -47,7 +46,7 @@
 
 
 {{-- =====================================================
-     DAFTAR EVENT DARI API
+    DAFTAR EVENT DARI API
 ===================================================== --}}
 <section class="event-section">
     <div class="event-container">

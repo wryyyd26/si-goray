@@ -144,7 +144,7 @@
                 </a>
 
                 {{-- Kelola Petugas Gerbang --}}
-                <a href="#"
+                <a href="{{ route('admin.petugas-gerbang.index') }}"
                     class="menu-item {{ request()->routeIs('admin.petugas-gerbang.*') ? 'active' : '' }}">
 
                     <span class="material-symbols-rounded">

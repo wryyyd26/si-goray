@@ -37,6 +37,7 @@ class AdminEventQuotaConflictTest extends TestCase
         return array_merge([
             'name' => 'Event Uji Kuota SI-GORAY',
             'description' => 'Pengujian event',
+            'category' => 'event',
             'date' => self::DATE,
             'start_time' => '10:00',
             'end_time' => '12:00',

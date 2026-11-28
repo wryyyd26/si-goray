@@ -38,6 +38,7 @@ class GateSingleUseFlowTest extends TestCase
         $this->post(route('admin.events.store'), [
             'name' => $eventName,
             'description' => 'Fixture pengujian scan QR',
+            'category' => 'event',
             'date' => $date,
             'start_time' => '10:00',
             'end_time' => '12:00',

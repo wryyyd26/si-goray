@@ -28,7 +28,7 @@ if (sidebarOverlay) {
 }
 
 /* =====================================================
-   DARK MODE & CHARTS INITIALIZATION
+    DARK MODE & CHARTS INITIALIZATION
 ===================================================== */
 const themeToggle = document.getElementById("themeToggle");
 const themeIcon = document.getElementById("themeIcon");
@@ -715,34 +715,40 @@ document.addEventListener("DOMContentLoaded", function () {
 });
 
 /* =========================================================
-    MAJA-TIX - KELOLA PETUGAS GERBANG
-    Modal, Edit, Status, Search, dan Filter
-    Frontend Preview - Dummy Data
+   MAJA-TIX — KELOLA PETUGAS GERBANG (BACKEND LARAVEL)
+   Memakai markup/modal/CSS asli. Data disimpan lewat route admin.
 ========================================================= */
-
 (() => {
     function initOfficerPage() {
+        const page = document.getElementById("officerPage");
         const modal = document.getElementById("officerModal");
         const editModal = document.getElementById("officerEditModal");
+        const tableBody = document.getElementById("officerTableBody");
+
+        // Script khusus halaman petugas; halaman admin lain tidak terpengaruh.
+        if (!page || !modal || !editModal || !tableBody) return;
 
         const openButton = document.getElementById("openOfficerModal");
         const closeButton = document.getElementById("closeOfficerModal");
         const cancelButton = document.getElementById("cancelOfficerModal");
-
-        const closeEditButton = document.getElementById(
-            "closeOfficerEditModal",
-        );
-        const cancelEditButton = document.getElementById(
-            "cancelOfficerEditModal",
-        );
+        const saveCreateButton = document.getElementById("saveOfficerCreate");
+        const closeEditButton = document.getElementById("closeOfficerEditModal");
+        const cancelEditButton = document.getElementById("cancelOfficerEditModal");
         const saveEditButton = document.getElementById("saveOfficerEdit");
-
         const searchInput = document.getElementById("officerSearch");
         const statusFilter = document.getElementById("officerStatusFilter");
-        const tableBody = document.getElementById("officerTableBody");
         const emptyState = document.getElementById("officerEmptyState");
+        const totalCount = document.getElementById("officerTotalCount");
+        const activeCount = document.getElementById("officerActiveCount");
+        const inactiveCount = document.getElementById("officerInactiveCount");
+        const tableSummary = document.getElementById("officerTableSummary");
 
-        if (!modal || !tableBody) return;
+        const statusDialog = document.getElementById("officerStatusDialog");
+        const confirmIcon = document.getElementById("officerConfirmIcon");
+        const confirmTitle = document.getElementById("officerConfirmTitle");
+        const confirmDescription = document.getElementById("officerConfirmDescription");
+        const confirmCancel = document.getElementById("officerConfirmCancel");
+        const confirmSubmit = document.getElementById("officerConfirmSubmit");
 
         const editFields = {
             id: document.getElementById("editOfficerId"),
@@ -752,345 +758,226 @@ document.addEventListener("DOMContentLoaded", function () {
             phone: document.getElementById("editOfficerPhone"),
         };
 
-        const totalCount = document.getElementById("officerTotalCount");
-        const activeCount = document.getElementById("officerActiveCount");
-        const inactiveCount = document.getElementById("officerInactiveCount");
-        const tableSummary = document.getElementById("officerTableSummary");
-
-        /* -----------------------------------------
-           MODAL TAMBAH
-        ----------------------------------------- */
+        const inputValue = (id) => document.getElementById(id)?.value.trim() || "";
+        const csrf = page.dataset.csrfToken ||
+            document.querySelector('meta[name="csrf-token"]')?.content;
+        const storeUrl = page.dataset.storeUrl;
+        let busy = false;
+        let pendingOfficerRow = null;
 
         function openModal(target) {
+            if (!target) return;
             target.classList.add("show");
             target.setAttribute("aria-hidden", "false");
             document.body.style.overflow = "hidden";
-
-            const firstInput = target.querySelector(
-                "input:not([type='hidden'])",
-            );
-
-            if (firstInput) {
-                setTimeout(() => firstInput.focus(), 100);
-            }
+            const firstInput = target.querySelector("input:not([type='hidden'])");
+            if (firstInput) setTimeout(() => firstInput.focus(), 100);
         }
 
         function closeModal(target) {
+            if (!target) return;
             target.classList.remove("show");
             target.setAttribute("aria-hidden", "true");
-
-            const anotherModalOpen =
-                modal.classList.contains("show") ||
-                editModal?.classList.contains("show");
-
-            if (!anotherModalOpen) {
+            if (!modal.classList.contains("show") &&
+                !editModal.classList.contains("show")) {
                 document.body.style.overflow = "";
+            }
+        }
+
+        function readCreateData() {
+            return {
+                nama: inputValue("officerName"),
+                username: inputValue("officerUsername"),
+                email: inputValue("officerEmail"),
+                no_hp: inputValue("officerPhone"),
+            };
+        }
+
+        function readEditData() {
+            return {
+                nama: editFields.name?.value.trim() || "",
+                username: editFields.username?.value.trim() || "",
+                email: editFields.email?.value.trim() || "",
+                no_hp: editFields.phone?.value.trim() || "",
+            };
+        }
+
+        function validateFields(data) {
+            if (!data.nama || !data.username || !data.email || !data.no_hp) {
+                throw new Error("Semua kolom harus diisi.");
+            }
+            // Ini hanya validasi UX; Laravel tetap memvalidasi input server-side.
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) {
+                throw new Error("Format email tidak valid.");
+            }
+        }
+
+        async function sendRequest(url, method, data = null) {
+            if (!url) throw new Error("Alamat endpoint petugas belum tersedia.");
+            if (!csrf) throw new Error("Token CSRF tidak ditemukan. Muat ulang halaman.");
+
+            const response = await fetch(url, {
+                method,
+                credentials: "same-origin",
+                headers: {
+                    "Accept": "application/json",
+                    "Content-Type": "application/json",
+                    "X-Requested-With": "XMLHttpRequest",
+                    "X-CSRF-TOKEN": csrf,
+                },
+                ...(data !== null ? { body: JSON.stringify(data) } : {}),
+            });
+
+            const isJson = (response.headers.get("content-type") || "")
+                .includes("application/json");
+            const result = isJson ? await response.json() : {};
+
+            if (response.redirected || response.status === 401 ||
+                response.status === 403 || response.status === 419) {
+                throw new Error("Sesi admin sudah berakhir atau akses ditolak. Login kembali lalu ulangi.");
+            }
+            if (!response.ok) {
+                const messages = Object.values(result.errors || {})
+                    .flat().map(String);
+                throw new Error(messages.join("\n") || result.message ||
+                    `Permintaan gagal (HTTP ${response.status}).`);
+            }
+            if (!isJson) {
+                throw new Error("Server tidak memberikan respons JSON yang diharapkan.");
+            }
+            return result;
+        }
+
+        async function submitRequest(button, url, method, data = null) {
+            if (busy) return;
+            try {
+                if (data !== null) validateFields(data);
+                busy = true;
+                if (button) button.disabled = true;
+                const result = await sendRequest(url, method, data);
+                window.alert(result.message || "Perubahan berhasil disimpan.");
+                window.location.reload();
+                return true;
+            } catch (error) {
+                window.alert(error.message || "Gagal menyimpan perubahan.");
+                return false;
+            } finally {
+                busy = false;
+                if (button) button.disabled = false;
             }
         }
 
         openButton?.addEventListener("click", () => openModal(modal));
         closeButton?.addEventListener("click", () => closeModal(modal));
         cancelButton?.addEventListener("click", () => closeModal(modal));
-
-        modal.addEventListener("click", (event) => {
+        modal.addEventListener("click", event => {
             if (event.target === modal) closeModal(modal);
         });
-
-        /* -----------------------------------------
-           MODAL EDIT
-        ----------------------------------------- */
+        saveCreateButton?.addEventListener("click", () => {
+            submitRequest(saveCreateButton, storeUrl, "POST", readCreateData());
+        });
 
         function openEditModal(button) {
-            editFields.id.value = button.dataset.id;
-            editFields.name.value = button.dataset.name;
-            editFields.username.value = button.dataset.username;
-            editFields.email.value = button.dataset.email;
-            editFields.phone.value = button.dataset.phone;
-
+            if (!Object.values(editFields).every(Boolean)) return;
+            editFields.id.value = button.dataset.id || "";
+            editFields.name.value = button.dataset.name || "";
+            editFields.username.value = button.dataset.username || "";
+            editFields.email.value = button.dataset.email || "";
+            editFields.phone.value = button.dataset.phone || "";
             openModal(editModal);
         }
 
-        function closeEditModal() {
-            closeModal(editModal);
-        }
-
-        closeEditButton?.addEventListener("click", closeEditModal);
-        cancelEditButton?.addEventListener("click", closeEditModal);
-
-        editModal?.addEventListener("click", (event) => {
-            if (event.target === editModal) closeEditModal();
+        closeEditButton?.addEventListener("click", () => closeModal(editModal));
+        cancelEditButton?.addEventListener("click", () => closeModal(editModal));
+        editModal.addEventListener("click", event => {
+            if (event.target === editModal) closeModal(editModal);
         });
-
-        /* -----------------------------------------
-           SIMPAN EDIT - DUMMY
-        ----------------------------------------- */
-
         saveEditButton?.addEventListener("click", () => {
-            const id = editFields.id.value;
-            const name = editFields.name.value.trim();
-            const username = editFields.username.value.trim();
-            const email = editFields.email.value.trim();
-            const phone = editFields.phone.value.trim();
-
-            if (!name || !username || !email || !phone) {
-                alert("Semua kolom harus diisi.");
+            const id = editFields.id?.value;
+            const row = [...tableBody.querySelectorAll("tr.officer-row")]
+                .find(item => item.dataset.id === id);
+            if (!row?.dataset.updateUrl) {
+                window.alert("Data petugas tidak ditemukan. Muat ulang halaman.");
                 return;
             }
-
-            if (!editFields.email.checkValidity()) {
-                alert("Format email tidak valid.");
-                editFields.email.focus();
-                return;
-            }
-
-            const row = tableBody.querySelector(
-                `tr.officer-row[data-id="${CSS.escape(id)}"]`,
-            );
-
-            if (!row) return;
-
-            row.querySelector(".officer-name").textContent = name;
-            row.querySelector(".officer-username").textContent = `@${username}`;
-            row.querySelector(".officer-email").textContent = email;
-            row.querySelector(".officer-phone").textContent = phone;
-
-            const avatar = row.querySelector(".officer-avatar");
-            if (avatar) {
-                avatar.textContent = name.charAt(0).toUpperCase();
-            }
-
-            const editButton = row.querySelector(".officer-edit-btn");
-
-            if (editButton) {
-                editButton.dataset.name = name;
-                editButton.dataset.username = username;
-                editButton.dataset.email = email;
-                editButton.dataset.phone = phone;
-            }
-
-            closeEditModal();
-            filterOfficers();
+            submitRequest(saveEditButton, row.dataset.updateUrl, "PUT", readEditData());
         });
 
-        /* -----------------------------------------
-           AKTIF / NONAKTIF
-        ----------------------------------------- */
-
-        function updateOfficerStatus(row, isActive) {
-            row.dataset.status = isActive ? "active" : "inactive";
-
-            const statusElement = row.querySelector(".officer-status");
-
-            if (statusElement) {
-                statusElement.classList.toggle("active", isActive);
-                statusElement.classList.toggle("inactive", !isActive);
-
-                statusElement.innerHTML = `
-                    <span></span>
-                    ${isActive ? "Aktif" : "Nonaktif"}
-                `;
-            }
-
-            const toggleButton = row.querySelector(".officer-toggle-btn");
-
-            if (toggleButton) {
-                const title = isActive ? "Nonaktifkan akun" : "Aktifkan akun";
-
-                toggleButton.title = title;
-                toggleButton.setAttribute("aria-label", title);
-
-                toggleButton.innerHTML = `
-                    <span class="material-symbols-rounded">
-                        ${isActive ? "person_off" : "person_check"}
-                    </span>
-                `;
-            }
-
-            updateStatistics();
-            filterOfficers();
-        }
-
-        /* -----------------------------------------
-        CUSTOM CONFIRMATION PETUGAS
-        ----------------------------------------- */
-
-        const officerStatusDialog = document.getElementById(
-            "officerStatusDialog",
-        );
-
-        const officerConfirmIcon =
-            document.getElementById("officerConfirmIcon");
-
-        const officerConfirmTitle = document.getElementById(
-            "officerConfirmTitle",
-        );
-
-        const officerConfirmDescription = document.getElementById(
-            "officerConfirmDescription",
-        );
-
-        const officerConfirmCancel = document.getElementById(
-            "officerConfirmCancel",
-        );
-
-        const officerConfirmSubmit = document.getElementById(
-            "officerConfirmSubmit",
-        );
-
-        let pendingOfficerRow = null;
-        let pendingOfficerStatus = null;
-
-        function openOfficerStatusDialog(row, nextStatus, officerName) {
-            if (!officerStatusDialog) return;
-
+        function openOfficerStatusDialog(row) {
+            if (!statusDialog || !confirmSubmit || !confirmIcon ||
+                !confirmTitle || !confirmDescription) return;
             pendingOfficerRow = row;
-            pendingOfficerStatus = nextStatus;
+            const nextStatus = row.dataset.status !== "active";
+            const name = row.querySelector(".officer-name")?.textContent.trim() || "Petugas";
+            const verb = nextStatus ? "Aktifkan" : "Nonaktifkan";
+            const iconName = nextStatus ? "person_check" : "person_off";
+            const mode = nextStatus ? "activate" : "deactivate";
 
-            if (nextStatus) {
-                officerConfirmIcon.className = "officer-confirm-icon activate";
+            confirmIcon.className = `officer-confirm-icon ${mode}`;
+            confirmIcon.replaceChildren();
+            const icon = document.createElement("span");
+            icon.className = "material-symbols-rounded";
+            icon.textContent = iconName;
+            confirmIcon.appendChild(icon);
 
-                officerConfirmIcon.innerHTML = `
-            <span class="material-symbols-rounded">
-                person_check
-            </span>
-        `;
-
-                officerConfirmTitle.textContent = "Aktifkan Petugas?";
-
-                officerConfirmDescription.textContent = `Apakah kamu yakin ingin mengaktifkan kembali akun ${officerName}?`;
-
-                officerConfirmSubmit.textContent = "Ya, Aktifkan";
-
-                officerConfirmSubmit.className =
-                    "officer-confirm-submit activate";
-            } else {
-                officerConfirmIcon.className =
-                    "officer-confirm-icon deactivate";
-
-                officerConfirmIcon.innerHTML = `
-            <span class="material-symbols-rounded">
-                person_off
-            </span>
-        `;
-
-                officerConfirmTitle.textContent = "Nonaktifkan Petugas?";
-
-                officerConfirmDescription.textContent = `Apakah kamu yakin ingin menonaktifkan akun ${officerName}?`;
-
-                officerConfirmSubmit.textContent = "Ya, Nonaktifkan";
-
-                officerConfirmSubmit.className =
-                    "officer-confirm-submit deactivate";
-            }
-
-            officerStatusDialog.showModal();
+            confirmTitle.textContent = `${verb} Petugas?`;
+            confirmDescription.textContent = nextStatus
+                ? `Apakah kamu yakin ingin mengaktifkan kembali akun ${name}?`
+                : `Apakah kamu yakin ingin menonaktifkan akun ${name}?`;
+            confirmSubmit.textContent = `Ya, ${verb}`;
+            confirmSubmit.className = `officer-confirm-submit ${mode}`;
+            if (!statusDialog.open) statusDialog.showModal();
         }
 
-        /* Tombol Batal */
-        officerConfirmCancel.addEventListener("click", () => {
-            officerStatusDialog.close();
-        });
-
-        /* Klik tombol konfirmasi */
-        officerConfirmSubmit.addEventListener("click", () => {
-            if (!pendingOfficerRow || pendingOfficerStatus === null) {
-                return;
-            }
-
-            updateOfficerStatus(pendingOfficerRow, pendingOfficerStatus);
-
-            officerStatusDialog.close();
-        });
-
-        /* Klik area luar dialog */
-        officerStatusDialog.addEventListener("click", (event) => {
-            if (event.target === officerStatusDialog) {
-                officerStatusDialog.close();
-            }
-        });
-
-        /* Bersihkan data setelah dialog ditutup */
-        officerStatusDialog.addEventListener("close", () => {
-            pendingOfficerRow = null;
-            pendingOfficerStatus = null;
-        });
-
-        /* -----------------------------------------
-        EVENT LISTENER TABEL PETUGAS
-        ----------------------------------------- */
-
-        tableBody.addEventListener("click", (event) => {
+        tableBody.addEventListener("click", event => {
             const editButton = event.target.closest(".officer-edit-btn");
             const toggleButton = event.target.closest(".officer-toggle-btn");
-
             if (editButton) {
                 openEditModal(editButton);
-                return;
-            }
-
-            if (toggleButton) {
+            } else if (toggleButton) {
                 const row = toggleButton.closest(".officer-row");
-                if (!row) return;
-
-                const isCurrentlyActive = row.dataset.status === "active";
-                const nextStatus = !isCurrentlyActive;
-
-                const officerName =
-                    row.querySelector(".officer-name")?.textContent.trim() ||
-                    "Petugas";
-
-                openOfficerStatusDialog(row, nextStatus, officerName);
+                if (row) openOfficerStatusDialog(row);
             }
         });
 
-        /* -----------------------------------------
-           STATISTIK
-        ----------------------------------------- */
+        confirmCancel?.addEventListener("click", () => statusDialog?.close());
+        statusDialog?.addEventListener("click", event => {
+            if (event.target === statusDialog) statusDialog.close();
+        });
+        statusDialog?.addEventListener("close", () => {
+            pendingOfficerRow = null;
+        });
+        confirmSubmit?.addEventListener("click", async () => {
+            const row = pendingOfficerRow;
+            if (!row?.dataset.statusUrl) {
+                window.alert("Alamat perubahan status tidak ditemukan.");
+                return;
+            }
+            const saved = await submitRequest(confirmSubmit, row.dataset.statusUrl, "PATCH");
+            if (saved && statusDialog?.open) statusDialog.close();
+        });
 
         function updateStatistics() {
             const rows = [...tableBody.querySelectorAll("tr.officer-row")];
-
             const total = rows.length;
-            const active = rows.filter(
-                (row) => row.dataset.status === "active",
-            ).length;
-            const inactive = total - active;
-
-            if (totalCount) totalCount.textContent = total;
-            if (activeCount) activeCount.textContent = active;
-            if (inactiveCount) inactiveCount.textContent = inactive;
-
-            if (tableSummary) {
-                tableSummary.textContent = `Menampilkan ${total} petugas`;
-            }
+            const active = rows.filter(row => row.dataset.status === "active").length;
+            if (totalCount) totalCount.textContent = String(total);
+            if (activeCount) activeCount.textContent = String(active);
+            if (inactiveCount) inactiveCount.textContent = String(total - active);
+            if (tableSummary) tableSummary.textContent = `Menampilkan ${total} petugas`;
         }
-
-        /* -----------------------------------------
-           SEARCH DAN FILTER
-        ----------------------------------------- */
 
         function filterOfficers() {
             const keyword = searchInput?.value.trim().toLowerCase() || "";
             const selectedStatus = statusFilter?.value || "all";
-
             const rows = tableBody.querySelectorAll("tr.officer-row");
             let visibleCount = 0;
-
-            rows.forEach((row) => {
-                const rowText = row.textContent.toLowerCase();
-                const rowStatus = row.dataset.status;
-
-                const matchesKeyword = rowText.includes(keyword);
-                const matchesStatus =
-                    selectedStatus === "all" || rowStatus === selectedStatus;
-
-                const isVisible = matchesKeyword && matchesStatus;
-
+            rows.forEach(row => {
+                const isVisible = row.textContent.toLowerCase().includes(keyword) &&
+                    (selectedStatus === "all" || row.dataset.status === selectedStatus);
                 row.style.display = isVisible ? "" : "none";
-
-                if (isVisible) visibleCount++;
+                if (isVisible) visibleCount += 1;
             });
-
             if (emptyState) {
                 emptyState.style.display = visibleCount === 0 ? "" : "none";
             }
@@ -1098,19 +985,10 @@ document.addEventListener("DOMContentLoaded", function () {
 
         searchInput?.addEventListener("input", filterOfficers);
         statusFilter?.addEventListener("change", filterOfficers);
-
-        /* -----------------------------------------
-        ESCAPE
-        ----------------------------------------- */
-
-        document.addEventListener("keydown", (event) => {
+        document.addEventListener("keydown", event => {
             if (event.key !== "Escape") return;
-
-            if (editModal?.classList.contains("show")) {
-                closeEditModal();
-            } else if (modal.classList.contains("show")) {
-                closeModal(modal);
-            }
+            if (editModal.classList.contains("show")) closeModal(editModal);
+            else if (modal.classList.contains("show")) closeModal(modal);
         });
 
         updateStatistics();
