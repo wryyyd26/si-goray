@@ -219,9 +219,7 @@ class BookingService
                     );
                 }
 
-                /*
-                 * Periksa kapasitas slot.
-                 */
+                /** Periksa kapasitas slot.*/
                 if (
                     $regularSlot->kuota_terpakai
                     >= $regularSlot->kapasitas

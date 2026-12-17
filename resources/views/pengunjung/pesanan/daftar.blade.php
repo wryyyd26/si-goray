@@ -57,7 +57,7 @@
                         <p class="pesanan-item-date">
                             <span class="material-symbols-rounded" aria-hidden="true">schedule</span>
                             <time datetime="{{ $booking->created_at?->toIso8601String() }}">
-                                {{ $booking->created_at?->format('d M Y, H:i') ?? '-' }}
+                                {{ $booking->created_at?->copy()->timezone('Asia/Jakarta')->format('d M Y, H:i') ?? '-' }}
                             </time>
                         </p>
                     </div>
@@ -123,7 +123,7 @@
                             </div>
                             <div>
                                 <dt>Dibuat Pada</dt>
-                                <dd>{{ $booking->created_at?->format('d/m/Y H:i') ?? '-' }}</dd>
+                                <dd>{{ $booking->created_at?->copy()->timezone('Asia/Jakarta')->format('d/m/Y H:i') ?? '-' }}</dd>
                             </div>
                         </dl>
                     </div>

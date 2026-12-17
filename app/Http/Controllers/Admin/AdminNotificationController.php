@@ -34,7 +34,7 @@ class AdminNotificationController extends Controller
     public function index(): View
     {
         return view('admin.notifications.index', [
-            'notifications' => AdminNotification::query()->latest('created_at')->paginate(30),
+            'notifications' => AdminNotification::query()->latest('created_at')->paginate(10),
         ]);
     }
 

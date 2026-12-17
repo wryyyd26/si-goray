@@ -132,7 +132,7 @@ $gambarEvent = 'http://192.168.37.199:8000/'
                                     $tidakTersedia = $sisaJadwal <= 0 || $akhirJadwal->lte(now());
                                 @endphp
                                 <option value="{{ $pilihanJadwal['id'] ?? '' }}" @selected(old('event_schedule_id') === ($pilihanJadwal['id'] ?? null)) @disabled($tidakTersedia)>
-                                    {{ $pilihanJadwal['date'] ?? '' }} | {{ $pilihanJadwal['start_time'] ?? '' }}â€“{{ $pilihanJadwal['end_time'] ?? '' }} WIB (Sisa {{ $sisaJadwal }})
+                                    {{ $pilihanJadwal['date'] ?? '' }} | {{ $pilihanJadwal['start_time'] ?? '' }} - {{ $pilihanJadwal['end_time'] ?? '' }} WIB (Sisa {{ $sisaJadwal }})
                                 </option>
                             @endforeach
                         </select>

@@ -22,13 +22,25 @@ class EventFormBookingDatabaseTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+
         if (DB::connection()->getDatabaseName() !== 'gor_reservation_testing') {
-            throw new RuntimeException('Test hanya boleh memakai gor_reservation_testing.');
+            throw new RuntimeException(
+                'Test hanya boleh memakai gor_reservation_testing.'
+            );
         }
-        config(['identity.hash_key' => 'test-form-booking-secret']);
-        $this->user = User::create(['no_hp_email' => 'form-' . Str::uuid() . '@example.com', 'status_otp' => true]);
+
+        config([
+            'identity.hash_key' => 'test-form-booking-secret',
+        ]);
+
+        $this->user = User::create([
+            'no_hp_email' => 'form-' . Str::uuid() . '@example.com',
+            'status_otp' => true,
+        ]);
+
         $this->eventId = (string) Str::uuid();
         $this->scheduleId = (string) Str::uuid();
+
         DB::table('events')->insert([
             'id' => $this->eventId,
             'nama_event' => 'Event Form Test',
@@ -36,6 +48,7 @@ class EventFormBookingDatabaseTest extends TestCase
             'status' => 'AKTIF',
             'created_at' => now(),
         ]);
+
         DB::table('event_schedules')->insert([
             'id' => $this->scheduleId,
             'event_id' => $this->eventId,
@@ -45,6 +58,7 @@ class EventFormBookingDatabaseTest extends TestCase
             'kapasitas' => 3,
             'kuota_terpakai' => 0,
         ]);
+
         DB::table('tariff_reference')->insert([
             'id' => (string) Str::uuid(),
             'event_id' => null,
@@ -53,6 +67,7 @@ class EventFormBookingDatabaseTest extends TestCase
             'berlaku_mulai' => now()->subDay()->toDateString(),
             'aktif' => true,
         ]);
+
         $this->makeIdentity($this->user);
     }
 
@@ -61,7 +76,11 @@ class EventFormBookingDatabaseTest extends TestCase
         return Identity::create([
             'user_id' => $user->id,
             'nik_enc' => $this->nik,
-            'nik_hash' => hash_hmac('sha256', $this->nik, config('identity.hash_key')),
+            'nik_hash' => hash_hmac(
+                'sha256',
+                $this->nik,
+                config('identity.hash_key')
+            ),
             'tanggal_lahir_enc' => '1990-01-01',
             'status_warga_kota' => true,
             'sumber_validasi' => 'local',
@@ -82,59 +101,210 @@ class EventFormBookingDatabaseTest extends TestCase
         ];
     }
 
-    public function test_tidak_login_diarahkan_ke_otp(): void
+    private function assertTidakAdaBooking(): void
     {
-        $this->post(route('events.booking.submit.warga'), $this->payload())
-            ->assertRedirect();
-        $this->assertSame(0, DB::table('bookings')->where('event_schedule_id', $this->scheduleId)->count());
+        $this->assertSame(
+            0,
+            DB::table('bookings')
+                ->where('event_schedule_id', $this->scheduleId)
+                ->count()
+        );
+
+        $this->assertSame(
+            0,
+            (int) DB::table('event_schedules')
+                ->where('id', $this->scheduleId)
+                ->value('kuota_terpakai')
+        );
     }
 
-    public function test_form_menciptakan_draft_dan_menambah_kuota(): void
+    private function assertBookingGratisBerhasil(): void
+    {
+        $bookings = DB::table('bookings')
+            ->where('event_schedule_id', $this->scheduleId)
+            ->get();
+
+        $this->assertCount(1, $bookings);
+
+        $booking = $bookings->first();
+
+        $this->assertNotNull($booking);
+
+        $this->assertSame(
+            (string) $this->user->id,
+            (string) $booking->user_id
+        );
+
+        $this->assertSame(
+            'CONFIRMED',
+            $booking->status_booking
+        );
+
+        $this->assertSame(
+            $this->scheduleId,
+            $booking->event_schedule_id
+        );
+
+        $this->assertSame(
+            1,
+            (int) DB::table('event_schedules')
+                ->where('id', $this->scheduleId)
+                ->value('kuota_terpakai')
+        );
+
+        $this->assertDatabaseHas('qr_tickets', [
+            'booking_id' => $booking->id,
+        ]);
+
+        $this->assertSame(
+            1,
+            DB::table('qr_tickets')
+                ->where('booking_id', $booking->id)
+                ->count()
+        );
+    }
+
+    public function test_tidak_login_diarahkan_ke_otp(): void
+    {
+        $this->post(
+            route('events.booking.submit.warga'),
+            $this->payload()
+        )->assertRedirect();
+
+        $this->assertTidakAdaBooking();
+    }
+
+    public function test_booking_gratis_langsung_confirmed_dan_menerbitkan_qr(): void
     {
         $this->actingAs($this->user, 'web')
-            ->post(route('events.booking.submit.warga'), $this->payload())
-            ->assertRedirect();
-        $booking = DB::table('bookings')->where('user_id', $this->user->id)->first();
-        $this->assertNotNull($booking);
-        $this->assertSame('DRAFT', $booking->status_booking);
-        $this->assertSame($this->scheduleId, $booking->event_schedule_id);
-        $this->assertSame(1, (int) DB::table('event_schedules')->where('id', $this->scheduleId)->value('kuota_terpakai'));
-        $this->assertDatabaseMissing('qr_tickets', ['booking_id' => $booking->id]);
+            ->post(
+                route('events.booking.submit.warga'),
+                $this->payload()
+            )
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $this->assertBookingGratisBerhasil();
     }
 
     public function test_jadwal_event_lain_ditolak(): void
     {
         $other = (string) Str::uuid();
-        DB::table('events')->insert(['id' => $other, 'nama_event' => 'Other', 'deskripsi' => 'Other', 'status' => 'AKTIF', 'created_at' => now()]);
+
+        DB::table('events')->insert([
+            'id' => $other,
+            'nama_event' => 'Other',
+            'deskripsi' => 'Other',
+            'status' => 'AKTIF',
+            'created_at' => now(),
+        ]);
+
         $this->actingAs($this->user, 'web')
-            ->post(route('events.booking.submit.warga'), array_merge($this->payload(), ['event_id' => $other]))
+            ->post(
+                route('events.booking.submit.warga'),
+                array_merge($this->payload(), [
+                    'event_id' => $other,
+                ])
+            )
             ->assertSessionHasErrors('event_schedule_id');
-        $this->assertSame(0, DB::table('bookings')->where('event_schedule_id', $this->scheduleId)->count());
+
+        $this->assertTidakAdaBooking();
     }
 
     public function test_tanpa_pilihan_jadwal_ditolak(): void
     {
         $data = $this->payload();
+
         unset($data['event_schedule_id']);
+
         $this->actingAs($this->user, 'web')
-            ->post(route('events.booking.submit.warga'), $data)
+            ->post(
+                route('events.booking.submit.warga'),
+                $data
+            )
             ->assertSessionHasErrors('event_schedule_id');
-        $this->assertSame(0, DB::table('bookings')->where('event_schedule_id', $this->scheduleId)->count());
+
+        $this->assertTidakAdaBooking();
     }
 
-    public function test_email_berbeda_dengan_akun_ditolak(): void
+    public function test_email_form_berbeda_dengan_akun_diperbolehkan(): void
+    {
+        $emailAkun = $this->user->no_hp_email;
+
+        $this->actingAs($this->user, 'web')
+            ->post(
+                route('events.booking.submit.warga'),
+                array_merge($this->payload(), [
+                    'email' => 'email-form@example.com',
+                ])
+            )
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $this->assertBookingGratisBerhasil();
+
+        // Email formulir tidak boleh mengubah email akun OTP.
+        $this->assertSame(
+            $emailAkun,
+            $this->user->fresh()->no_hp_email
+        );
+    }
+
+    public function test_format_email_tidak_valid_ditolak(): void
     {
         $this->actingAs($this->user, 'web')
-            ->post(route('events.booking.submit.warga'), array_merge($this->payload(), ['email' => 'oranglain@example.com']))
+            ->post(
+                route('events.booking.submit.warga'),
+                array_merge($this->payload(), [
+                    'email' => 'email-tidak-valid',
+                ])
+            )
             ->assertSessionHasErrors('email');
-        $this->assertSame(0, DB::table('bookings')->where('event_schedule_id', $this->scheduleId)->count());
+
+        $this->assertTidakAdaBooking();
+    }
+
+    public function test_identitas_milik_akun_lain_ditolak(): void
+    {
+        $otherUser = User::create([
+            'no_hp_email' => 'other-' . Str::uuid() . '@example.com',
+            'status_otp' => true,
+        ]);
+
+        $data = array_merge($this->payload(), [
+            'email' => $otherUser->no_hp_email,
+        ]);
+
+        $this->actingAs($otherUser, 'web')
+            ->post(
+                route('events.booking.submit.warga'),
+                $data
+            )
+            ->assertRedirect();
+
+        // NIK sudah dimiliki akun pertama.
+        // Akun lain tidak boleh membuat booking menggunakan NIK tersebut.
+        $this->assertTidakAdaBooking();
+
+        $this->assertDatabaseHas('identities', [
+            'user_id' => $this->user->id,
+            'nik_hash' => hash_hmac(
+                'sha256',
+                $this->nik,
+                config('identity.hash_key')
+            ),
+        ]);
     }
 
     public function test_kategori_luar_kota_tidak_boleh_memakai_identitas_warga(): void
     {
         $this->actingAs($this->user, 'web')
-            ->post(route('events.booking.submit.luar'), $this->payload())
+            ->post(
+                route('events.booking.submit.luar'),
+                $this->payload()
+            )
             ->assertSessionHas('error');
-        $this->assertSame(0, DB::table('bookings')->where('event_schedule_id', $this->scheduleId)->count());
+
+        $this->assertTidakAdaBooking();
     }
 }

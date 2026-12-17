@@ -24,7 +24,7 @@ class AdminUserController extends Controller
                   ->orWhere('id', $search);
             });
         }
-        $users = $query->orderByDesc('created_at')->orderBy('id')->paginate(20)->withQueryString();
+        $users = $query->orderByDesc('created_at')->orderBy('id')->paginate(5)->withQueryString();
         $ids = $users->getCollection()->pluck('id')->all();
         $identities = DB::table('identities')
             ->select(['user_id', 'status_warga_kota', 'created_at', 'id'])

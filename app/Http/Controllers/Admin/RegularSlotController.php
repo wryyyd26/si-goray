@@ -3,616 +3,408 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\TariffReference;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
-use Carbon\Carbon;
 
 class RegularSlotController extends Controller
 {
     /**
-     * Menampilkan daftar tiket reguler.
+     * Menampilkan kalender dan ringkasan tiket reguler untuk bulan terpilih.
      */
-    public function index()
+    public function index(Request $request)
     {
+        $month = $request->query('month', now()->format('Y-m'));
+
+        if (
+            !is_string($month) ||
+            !preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month)
+        ) {
+            $month = now()->format('Y-m');
+        }
+
+        try {
+            $calendarMonth = CarbonImmutable::createFromFormat('!Y-m', $month)
+                ->startOfMonth();
+
+            if ($calendarMonth->format('Y-m') !== $month) {
+                throw new \InvalidArgumentException('Format bulan tidak valid.');
+            }
+        } catch (\Throwable $exception) {
+            $calendarMonth = CarbonImmutable::now()->startOfMonth();
+            $month = $calendarMonth->format('Y-m');
+        }
+
+        $monthKey = $calendarMonth->format('Y-m');
+        $monthStart = $calendarMonth->toDateString();
+        $monthEnd = $calendarMonth->endOfMonth()->toDateString();
+
+        // Ambil slot hanya untuk bulan yang sedang ditampilkan.
         $slots = DB::table('regular_slots')
+            ->whereBetween('tanggal', [$monthStart, $monthEnd])
             ->orderBy('tanggal')
             ->orderBy('jam_mulai')
             ->get()
             ->map(function ($slot) {
                 return [
-                    'id' => $slot->id,
-                    'date' => date(
-                        'Y-m-d',
-                        strtotime($slot->tanggal)
-                    ),
-                    'start_time' => substr(
-                        (string) $slot->jam_mulai,
-                        0,
-                        5
-                    ),
-                    'end_time' => substr(
-                        (string) $slot->jam_selesai,
-                        0,
-                        5
-                    ),
+                    'id' => (string) $slot->id,
+                    'date' => substr((string) $slot->tanggal, 0, 10),
+                    'start_time' => substr((string) $slot->jam_mulai, 0, 5),
+                    'end_time' => substr((string) $slot->jam_selesai, 0, 5),
                     'quota' => (int) $slot->kapasitas,
                     'used' => (int) $slot->kuota_terpakai,
-                    'status' => isset($slot->status)
-                        ? $slot->status
-                        : 'active',
+                    'status' => $slot->status ?? 'active',
                 ];
             });
 
-        // Menghitung total kuota dari seluruh slot.
-        $totalQuota = $slots->sum('quota');
+        // Ambil semua jadwal event aktif. Satu tanggal event menutup
+        // penjualan reguler untuk seluruh tanggal tersebut.
+        $eventSchedules = DB::table('event_schedules as es')
+            ->join('events as e', 'e.id', '=', 'es.event_id')
+            ->where('e.status', 'AKTIF')
+            ->whereBetween('es.tanggal', [$monthStart, $monthEnd])
+            ->orderBy('es.tanggal')
+            ->orderBy('es.jam_mulai')
+            ->get([
+                'es.tanggal',
+                'es.event_id',
+                'es.jam_mulai',
+                'es.jam_selesai',
+                'e.nama_event',
+            ])
+            ->groupBy(fn($event) => substr((string) $event->tanggal, 0, 10));
 
-        // Menghitung total kuota yang sudah terpakai.
-        $totalUsed = $slots->sum('used');
+        $eventDays = $eventSchedules->keys()->flip();
 
-        // Menghitung sisa kuota yang tersedia.
-        $totalAvailable = max(
-            0,
-            $totalQuota - $totalUsed
+        // Ringkasan tidak menghitung slot reguler pada tanggal yang sudah
+        // diambil alih oleh event aktif.
+        $summarySlots = $slots->reject(
+            fn($slot) => $eventDays->has($slot['date'])
         );
 
+        $totalQuota = (int) $summarySlots->sum('quota');
+        $totalUsed = (int) $summarySlots->sum('used');
+        $totalAvailable = max(0, $totalQuota - $totalUsed);
 
-$month = request()->query('month', now()->format('Y-m'));
+        $slotsByDate = $slots->groupBy('date');
 
-if (!is_string($month) ||
-    !preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month)) {
-    $month = now()->format('Y-m');
-}
+        // Bentuk kalender dengan awal minggu hari Senin.
+        $calendarCells = [];
+        $leadingDays = $calendarMonth->dayOfWeekIso - 1;
 
-$calendarMonth = \Carbon\Carbon::createFromFormat('!Y-m', $month)
-    ->startOfMonth();
+        for ($i = 0; $i < $leadingDays; $i++) {
+            $calendarCells[] = null;
+        }
 
-$monthKey = $calendarMonth->format('Y-m');
+        for ($day = 1; $day <= $calendarMonth->daysInMonth; $day++) {
+            $date = $calendarMonth->day($day)->toDateString();
 
-// Mengelompokkan slot yang sudah diambil dari database.
-$slotsByDate = $slots->groupBy('date');
+            $cell = [
+                'date' => $date,
+                'day' => $day,
+                'slots' => $slotsByDate->get($date, collect())->values(),
+                'events' => $eventSchedules->get($date, collect())->values(),
+            ];
 
-// Membentuk kalender mulai Senin.
-$calendarCells = [];
+            if ($eventSchedules->has($date)) {
+                $cell['type'] = 'EVENT';
+                // Data slot tetap ada di database, hanya disembunyikan dari
+                // tampilan reguler karena tanggal tersebut merupakan hari event.
+                $cell['slots'] = collect();
+            }
 
-$leadingDays = $calendarMonth->dayOfWeekIso - 1;
+            $calendarCells[] = $cell;
+        }
 
-for ($i = 0; $i < $leadingDays; $i++) {
-    $calendarCells[] = null;
-}
+        $selectedDate = $request->query('date');
 
-$daysInMonth = $calendarMonth->daysInMonth;
+        if ($selectedDate !== null) {
+            try {
+                if (
+                    !is_string($selectedDate) ||
+                    !preg_match('/^\d{4}-\d{2}-\d{2}$/', $selectedDate) ||
+                    CarbonImmutable::createFromFormat('!Y-m-d', $selectedDate)->format('Y-m-d') !== $selectedDate ||
+                    !str_starts_with($selectedDate, $monthKey . '-')
+                ) {
+                    $selectedDate = null;
+                }
+            } catch (\Throwable $exception) {
+                $selectedDate = null;
+            }
+        }
 
-for ($day = 1; $day <= $daysInMonth; $day++) {
-    $date = $calendarMonth->copy()
-        ->day($day)
-        ->format('Y-m-d');
+        $selectedSlots = $selectedDate
+            ? $slotsByDate->get($selectedDate, collect())->values()
+            : collect();
 
-    $calendarCells[] = [
-        'date' => $date,
-        'day' => $day,
-        'slots' => $slotsByDate->get($date, collect())->values(),
-    ];
-}
+        if ($selectedDate && $eventSchedules->has($selectedDate)) {
+            $selectedSlots = collect();
+        }
 
-// Tanggal yang dipilih dari kalender.
-$selectedDate = request()->query('date');
+        $previousMonth = $calendarMonth->subMonth()->format('Y-m');
+        $nextMonth = $calendarMonth->addMonth()->format('Y-m');
+        $calendarMonthLabel = $calendarMonth->locale('id')->translatedFormat('F Y');
 
-if (
-    $selectedDate &&
-    !preg_match('/^\d{4}-\d{2}-\d{2}$/', $selectedDate)
-) {
-    $selectedDate = null;
-}
+        $activeRegularTariff = TariffReference::query()
+            ->where('jenis_pengunjung', 'UMUM')
+            ->whereNull('event_id')
+            ->where('aktif', true)
+            ->whereDate('berlaku_mulai', '<=', today())
+            ->orderByDesc('berlaku_mulai')
+            ->first();
 
-if (
-    $selectedDate &&
-    !str_starts_with($selectedDate, $monthKey . '-')
-) {
-    $selectedDate = null;
-}
+        $nonWargaPrice = $activeRegularTariff
+            ? (int) $activeRegularTariff->nominal
+            : null;
 
-$selectedSlots = $selectedDate
-    ? $slotsByDate->get($selectedDate, collect())->values()
-    : collect();
-
-
-// Data navigasi kalender untuk tampilan Admin.
-$month = request()->query('month', now()->format('Y-m'));
-
-try {
-    $calendarMonth = Carbon::createFromFormat(
-        '!Y-m',
-        $month
-    )->startOfMonth();
-
-    if ($calendarMonth->format('Y-m') !== $month) {
-        throw new \InvalidArgumentException('Format bulan tidak valid.');
-    }
-} catch (\Throwable $e) {
-    $calendarMonth = now()->startOfMonth();
-}
-
-$previousMonth = $calendarMonth->copy()
-    ->subMonth()
-    ->format('Y-m');
-
-$nextMonth = $calendarMonth->copy()
-    ->addMonth()
-    ->format('Y-m');
-
-$calendarMonthLabel = $calendarMonth
-    ->locale('id')
-    ->translatedFormat('F Y');
-
-
-$activeRegularTariff = \App\Models\TariffReference::query()
-    ->where('jenis_pengunjung', 'UMUM')
-    ->whereNull('event_id')
-    ->where('aktif', true)
-    ->whereDate('berlaku_mulai', '<=', today())
-    ->orderByDesc('berlaku_mulai')
-    ->first();
-
-$nonWargaPrice = $activeRegularTariff
-    ? (int) $activeRegularTariff->nominal
-    : null;
-
-
-/*
- * PRIORITAS EVENT PER TANGGAL
- * Event AKTIF menggantikan tampilan reguler
- * untuk seluruh tanggal event.
- */
-$awalBulan = $calendarMonth->copy()
-    ->startOfMonth()
-    ->toDateString();
-
-$akhirBulan = $calendarMonth->copy()
-    ->endOfMonth()
-    ->toDateString();
-
-$eventDays = DB::table('event_schedules as es')
-    ->join('events as e', 'e.id', '=', 'es.event_id')
-    ->where('e.status', 'AKTIF')
-    ->whereBetween('es.tanggal', [
-        $awalBulan,
-        $akhirBulan,
-    ])
-    ->orderBy('es.tanggal')
-    ->orderBy('es.jam_mulai')
-    ->get([
-        'es.tanggal',
-        'es.event_id',
-        'e.nama_event',
-    ])
-    ->groupBy('tanggal')
-    ->map(function ($events) {
-        $event = $events->first();
-
-        return [
-            'id' => (string) $event->event_id,
-            'title' => $event->nama_event,
-            'count' => $events->count(),
-        ];
-    });
-
-foreach ($calendarCells as &$cell) {
-    if ($cell === null) {
-        continue;
-    }
-
-    $event = $eventDays->get($cell['date']);
-
-    if ($event) {
-        $cell['event'] = $event;
-        $cell['type'] = 'EVENT';
-
-        // Hanya menyembunyikan slot pada kalender.
-        // Tidak menghapus data regular_slots.
-        $cell['slots'] = [];
-    }
-}
-unset($cell);
-
-if ($selectedDate && $eventDays->has($selectedDate)) {
-    $selectedSlots = collect();
-}
-
-return view('admin.reguler.tiket-reguler', [
-    'slots' => $slots,
-    'totalQuota' => $totalQuota,
-    'totalUsed' => $totalUsed,
-    'totalAvailable' => $totalAvailable,
-    'totalRemaining' => $totalAvailable,
-    'previousMonth' => $previousMonth,
-    'nextMonth' => $nextMonth,
-    'calendarMonthLabel' => $calendarMonthLabel,
-    'monthKey' => $monthKey,
-    'calendarCells' => $calendarCells,
-    'selectedDate' => $selectedDate,
-    'selectedSlots' => $selectedSlots,
-    'nonWargaPrice' => $nonWargaPrice,
-]);
-
+        return view('admin.reguler.tiket-reguler', [
+            'slots' => $slots,
+            'totalQuota' => $totalQuota,
+            'totalUsed' => $totalUsed,
+            'totalAvailable' => $totalAvailable,
+            'totalRemaining' => $totalAvailable,
+            'previousMonth' => $previousMonth,
+            'nextMonth' => $nextMonth,
+            'calendarMonthLabel' => $calendarMonthLabel,
+            'monthKey' => $monthKey,
+            'calendarCells' => $calendarCells,
+            'selectedDate' => $selectedDate,
+            'selectedSlots' => $selectedSlots,
+            'nonWargaPrice' => $nonWargaPrice,
+        ]);
     }
 
     /**
-     * Menampilkan form pengaturan slot berdasarkan tanggal.
+     * Menyimpan slot reguler baru.
      */
+    public function store(Request $request)
+    {
+        $data = $request->validate([
+            'date' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
+            'start_time' => ['required', 'date_format:H:i'],
+            'end_time' => ['required', 'date_format:H:i', 'after:start_time'],
+            'quota' => ['required', 'integer', 'between:1,100000'],
+        ]);
 
-	/**
- * Menyimpan slot reguler baru.
- */
-public function store(Request $request)
-{
-    $data = $request->validate([
-        'date' => [
-            'required',
-            'date',
-            'after_or_equal:today',
-        ],
-        'start_time' => [
-            'required',
-            'date_format:H:i',
-        ],
-        'end_time' => [
-            'required',
-            'date_format:H:i',
-            'after:start_time',
-        ],
-        'quota' => [
-            'required',
-            'integer',
-            'min:1',
-        ],
-    ]);
+        $start = $data['start_time'] . ':00';
+        $end = $data['end_time'] . ':00';
 
-    // Pastikan slot reguler tidak bertabrakan
-    // dengan jadwal event yang aktif.
-    $eventConflict = DB::table('event_schedules as es')
-        ->join('events as e', 'e.id', '=', 'es.event_id')
-        ->where('e.status', 'AKTIF')
-        ->whereDate('es.tanggal', $data['date'])
-        ->where(
-            'es.jam_mulai',
-            '<',
-            $data['end_time'] . ':00'
-        )
-        ->where(
-            'es.jam_selesai',
-            '>',
-            $data['start_time'] . ':00'
-        )
-        ->exists();
+        $eventConflict = DB::table('event_schedules as es')
+            ->join('events as e', 'e.id', '=', 'es.event_id')
+            ->where('e.status', 'AKTIF')
+            ->whereDate('es.tanggal', $data['date'])
+            ->where('es.jam_mulai', '<', $end)
+            ->where('es.jam_selesai', '>', $start)
+            ->exists();
 
-    if ($eventConflict) {
-        return back()
-            ->withInput()
-            ->withErrors([
-                'start_time' =>
-                    'Jadwal reguler tidak boleh bertabrakan '
-                    . 'dengan jadwal event aktif.',
+        if ($eventConflict) {
+            return back()->withInput()->withErrors([
+                'start_time' => 'Jadwal reguler tidak boleh bertabrakan dengan jadwal event aktif.',
             ]);
+        }
+
+        $regularConflict = DB::table('regular_slots')
+            ->whereDate('tanggal', $data['date'])
+            ->where('jam_mulai', '<', $end)
+            ->where('jam_selesai', '>', $start)
+            ->exists();
+
+        if ($regularConflict) {
+            return back()->withInput()->withErrors([
+                'start_time' => 'Jadwal reguler bertabrakan dengan slot yang sudah tersedia.',
+            ]);
+        }
+
+        DB::table('regular_slots')->insert([
+            'id' => (string) Str::uuid(),
+            'tanggal' => $data['date'],
+            'jam_mulai' => $start,
+            'jam_selesai' => $end,
+            'kapasitas' => (int) $data['quota'],
+            'kuota_terpakai' => 0,
+            'status' => 'active',
+        ]);
+
+        return redirect()
+            ->route('admin.reguler.index', [
+                'month' => substr($data['date'], 0, 7),
+                'date' => $data['date'],
+            ])
+            ->with('success', 'Slot reguler berhasil ditambahkan.');
     }
 
-    // Hindari slot reguler yang waktunya bertumpang tindih.
-    $regularConflict = DB::table('regular_slots')
-        ->whereDate('tanggal', $data['date'])
-        ->where(
-            'jam_mulai',
-            '<',
-            $data['end_time'] . ':00'
-        )
-        ->where(
-            'jam_selesai',
-            '>',
-            $data['start_time'] . ':00'
-        )
-        ->exists();
-
-    if ($regularConflict) {
-        return back()
-            ->withInput()
-            ->withErrors([
-                'start_time' =>
-                    'Jadwal reguler bertabrakan '
-                    . 'dengan slot yang sudah tersedia.',
-            ]);
-    }
-
-    DB::table('regular_slots')->insert([
-        'id' => (string) Str::uuid(),
-        'tanggal' => $data['date'],
-        'jam_mulai' => $data['start_time'] . ':00',
-        'jam_selesai' => $data['end_time'] . ':00',
-        'kapasitas' => $data['quota'],
-        'kuota_terpakai' => 0,
-        'status' => 'active',
-    ]);
-
-    return redirect()
-        ->route('admin.reguler.index', [
-        'month' => substr($data['date'], 0, 7),
-        'date' => $data['date'],
-    ])
-    ->with(
-        'success',
-        'Slot reguler berhasil ditambahkan.'
-        );
-}
-
+    /**
+     * Kompatibilitas route lama yang menggunakan tanggal.
+     */
     public function edit(string $date)
     {
+        try {
+            $date = CarbonImmutable::createFromFormat('!Y-m-d', $date)->toDateString();
+        } catch (\Throwable $exception) {
+            abort(404, 'Tanggal slot tidak valid.');
+        }
+
         $slots = DB::table('regular_slots')
             ->whereDate('tanggal', $date)
             ->orderBy('jam_mulai')
-            ->get();
+            ->get(['id']);
 
         if ($slots->isEmpty()) {
             abort(404, 'Jadwal tiket reguler tidak ditemukan.');
         }
 
         if ($slots->count() > 1) {
-            abort(
-                409,
-                'Tanggal ini memiliki beberapa slot. '
-                . 'Form saat ini dirancang untuk satu slot per tanggal.'
-            );
+            return redirect()
+                ->route('admin.reguler.index', [
+                    'month' => substr($date, 0, 7),
+                    'date' => $date,
+                ])
+                ->with('error', 'Tanggal ini memiliki beberapa sesi. Pilih sesi melalui popup Detail Slot Reguler.');
         }
 
-        $record = $slots->first();
-
-        $slot = [
-            'id' => $record->id,
-            'date' => date(
-                'Y-m-d',
-                strtotime($record->tanggal)
-            ),
-            'start_time' => substr(
-                (string) $record->jam_mulai,
-                0,
-                5
-            ),
-            'end_time' => substr(
-                (string) $record->jam_selesai,
-                0,
-                5
-            ),
-            'quota' => (int) $record->kapasitas,
-            'used' => (int) $record->kuota_terpakai,
-            'status' => isset($record->status)
-                ? $record->status
-                : 'active',
-        ];
-
-        return view('admin.reguler.update-slot', [
-            'slot' => $slot,
-        ]);
+        return $this->editById((string) $slots->first()->id);
     }
 
     /**
-     * Menyimpan perubahan jadwal dan kuota.
+     * Kompatibilitas update route lama berbasis tanggal.
      */
     public function update(Request $request, string $date)
     {
         $slot = DB::table('regular_slots')
             ->whereDate('tanggal', $date)
+            ->orderBy('jam_mulai')
             ->first();
 
         if (!$slot) {
             abort(404, 'Jadwal tiket reguler tidak ditemukan.');
         }
 
-        $data = $request->validate([
-            'start_time' => [
-                'required',
-                'date_format:H:i',
-            ],
-            'end_time' => [
-                'required',
-                'date_format:H:i',
-                'after:start_time',
-            ],
-            'quota' => [
-                'required',
-                'integer',
-                'min:0',
-            ],
-            'status' => [
-                'required',
-                'in:active,inactive',
-            ],
-        ]);
+        $request->merge(['slot_id' => $slot->id]);
 
-        if ((int) $data['quota'] < (int) $slot->kuota_terpakai) {
-            return back()
-                ->withInput()
-                ->withErrors([
-                    'quota' => 'Kuota tidak boleh lebih kecil '
-                        . 'daripada jumlah pengunjung terdaftar.',
-                ]);
-        }
-
-        $hasBookings = DB::table('bookings')
-            ->where('regular_slot_id', $slot->id)
-            ->exists();
-
-        $startChanged = substr(
-            (string) $slot->jam_mulai,
-            0,
-            5
-        ) !== $data['start_time'];
-
-        $endChanged = substr(
-            (string) $slot->jam_selesai,
-            0,
-            5
-        ) !== $data['end_time'];
-
-        if ($hasBookings && ($startChanged || $endChanged)) {
-            return back()
-                ->withInput()
-                ->withErrors([
-                    'start_time' => 'Jam kunjungan tidak dapat '
-                        . 'diubah karena jadwal sudah memiliki booking.',
-                ]);
-        }
-
-        DB::table('regular_slots')
-            ->where('id', $slot->id)
-            ->update([
-                'jam_mulai' => $data['start_time'],
-                'jam_selesai' => $data['end_time'],
-                'kapasitas' => $data['quota'],
-                'status' => $data['status'],
-            ]);
-
-        return redirect()
-            ->route('admin.reguler.index', ['month' => substr($date, 0, 7), 'date' => $date])
-            ->with(
-                'success',
-                'Pengaturan tiket reguler berhasil diperbarui.'
-            );
+        return $this->updateById($request, (string) $slot->id);
     }
 
-/**
- * Menampilkan pengaturan satu slot berdasarkan UUID.
- */
-public function editById(string $slotId)
-{
-    $record = DB::table('regular_slots')
-        ->where('id', $slotId)
-        ->first();
-
-    if (!$record) {
-        abort(404, 'Slot reguler tidak ditemukan.');
-    }
-
-    $slot = [
-        'id' => $record->id,
-        'date' => substr((string) $record->tanggal, 0, 10),
-        'start_time' => substr((string) $record->jam_mulai, 0, 5),
-        'end_time' => substr((string) $record->jam_selesai, 0, 5),
-        'quota' => (int) $record->kapasitas,
-        'used' => (int) $record->kuota_terpakai,
-        'status' => $record->status,
-    ];
-
-    return view('admin.reguler.update-slot', [
-        'slot' => $slot,
-    ]);
-}
-
-/**
- * Memperbarui satu slot berdasarkan UUID.
- */
-public function updateById(Request $request, string $slotId)
-{
-    $data = $request->validate([
-        'start_time' => [
-            'required',
-            'date_format:H:i',
-        ],
-        'end_time' => [
-            'required',
-            'date_format:H:i',
-            'after:start_time',
-        ],
-        'quota' => [
-            'required',
-            'integer',
-            'min:0',
-        ],
-        'status' => [
-            'required',
-            'in:active,inactive',
-        ],
-    ]);
-
-    // Setiap sesi reguler harus berdurasi 2 jam.
-    $start = explode(':', $data['start_time']);
-    $end = explode(':', $data['end_time']);
-
-    $startMinutes = ((int) $start[0] * 60)
-        + (int) $start[1];
-
-    $endMinutes = ((int) $end[0] * 60)
-        + (int) $end[1];
-
-    if ($endMinutes - $startMinutes !== 120) {
-        throw ValidationException::withMessages([
-            'end_time' => 'Durasi setiap slot harus tepat 2 jam.',
-        ]);
-    }
-
-    DB::transaction(function () use ($slotId, $data) {
-
+    /**
+     * Menampilkan form pengaturan satu sesi berdasarkan UUID.
+     */
+    public function editById(string $slotId)
+    {
         $record = DB::table('regular_slots')
             ->where('id', $slotId)
-            ->lockForUpdate()
             ->first();
 
         if (!$record) {
             abort(404, 'Slot reguler tidak ditemukan.');
         }
 
-        // Kuota tidak boleh di bawah jumlah terpakai.
-        if ((int) $data['quota'] < (int) $record->kuota_terpakai) {
+        $slot = [
+            'id' => (string) $record->id,
+            'date' => substr((string) $record->tanggal, 0, 10),
+            'start_time' => substr((string) $record->jam_mulai, 0, 5),
+            'end_time' => substr((string) $record->jam_selesai, 0, 5),
+            'quota' => (int) $record->kapasitas,
+            'used' => (int) $record->kuota_terpakai,
+            'status' => $record->status ?? 'active',
+        ];
+
+        return view('admin.reguler.update-slot', ['slot' => $slot]);
+    }
+
+    /**
+     * Memperbarui satu sesi berdasarkan UUID.
+     */
+    public function updateById(Request $request, string $slotId)
+    {
+        $data = $request->validate([
+            'start_time' => ['required', 'date_format:H:i'],
+            'end_time' => ['required', 'date_format:H:i', 'after:start_time'],
+            'quota' => ['required', 'integer', 'between:0,100000'],
+            'status' => ['required', 'in:active,inactive'],
+        ]);
+
+        $startParts = array_map('intval', explode(':', $data['start_time']));
+        $endParts = array_map('intval', explode(':', $data['end_time']));
+        $startMinutes = ($startParts[0] * 60) + $startParts[1];
+        $endMinutes = ($endParts[0] * 60) + $endParts[1];
+
+        if ($endMinutes - $startMinutes !== 120) {
             throw ValidationException::withMessages([
-                'quota' => 'Kuota tidak boleh lebih kecil dari jumlah pengunjung terdaftar.',
+                'end_time' => 'Durasi setiap slot harus tepat 2 jam.',
             ]);
         }
 
-        $oldStart = substr((string) $record->jam_mulai, 0, 5);
-        $oldEnd = substr((string) $record->jam_selesai, 0, 5);
+        $date = null;
 
-        $timeChanged = $oldStart !== $data['start_time']
-            || $oldEnd !== $data['end_time'];
+        $slotDate = DB::transaction(function () use ($slotId, $data) {
 
-        // Pertahankan aturan lama:
-        // jam tidak boleh berubah jika sudah ada booking.
-        if ($timeChanged) {
-            $hasBookings = DB::table('bookings')
-                ->where('regular_slot_id', $record->id)
-                ->exists();
+            $record = DB::table('regular_slots')
+                ->where('id', $slotId)
+                ->lockForUpdate()
+                ->first();
 
-            if ($hasBookings) {
+            if (!$record) {
+                abort(404, 'Slot reguler tidak ditemukan.');
+            }
+
+            // Kuota tidak boleh di bawah jumlah terpakai.
+            if ((int) $data['quota'] < (int) $record->kuota_terpakai) {
                 throw ValidationException::withMessages([
-                    'start_time' => 'Jam tidak dapat diubah karena slot sudah memiliki booking.',
+                    'quota' => 'Kuota tidak boleh lebih kecil dari jumlah pengunjung terdaftar.',
                 ]);
             }
-        }
 
-        // Cegah benturan dengan slot reguler lain.
-        $conflict = DB::table('regular_slots')
-            ->where('id', '!=', $record->id)
-            ->whereDate('tanggal', $record->tanggal)
-            ->where('jam_mulai', '<', $data['end_time'] . ':00')
-            ->where('jam_selesai', '>', $data['start_time'] . ':00')
-            ->exists();
+            $oldStart = substr((string) $record->jam_mulai, 0, 5);
+            $oldEnd = substr((string) $record->jam_selesai, 0, 5);
 
-        if ($conflict) {
-            throw ValidationException::withMessages([
-                'start_time' => 'Jam bertabrakan dengan slot reguler lain pada tanggal yang sama.',
-            ]);
-        }
+            $timeChanged = $oldStart !== $data['start_time']
+                || $oldEnd !== $data['end_time'];
 
-        DB::table('regular_slots')
-            ->where('id', $record->id)
-            ->update([
-                'jam_mulai' => $data['start_time'] . ':00',
-                'jam_selesai' => $data['end_time'] . ':00',
-                'kapasitas' => $data['quota'],
-                'status' => $data['status'],
-            ]);
+            if ($timeChanged) {
+                $hasBookings = DB::table('bookings')
+                    ->where('regular_slot_id', $record->id)
+                    ->exists();
 
-    }, 3);
+                if ($hasBookings) {
+                    throw ValidationException::withMessages([
+                        'start_time' => 'Jam tidak dapat diubah karena slot sudah memiliki booking.',
+                    ]);
+                }
+            }
 
-    return redirect()
-        ->route('admin.reguler.index', ['month' => \Carbon\Carbon::parse(\Illuminate\Support\Facades\DB::table('regular_slots')->where('id', $slotId)->value('tanggal'))->format('Y-m'), 'date' => \Carbon\Carbon::parse(\Illuminate\Support\Facades\DB::table('regular_slots')->where('id', $slotId)->value('tanggal'))->toDateString()])
-        ->with('success', 'Pengaturan slot berhasil diperbarui.');
-}
+            $conflict = DB::table('regular_slots')
+                ->where('id', '!=', $record->id)
+                ->whereDate('tanggal', $record->tanggal)
+                ->where('jam_mulai', '<', $data['end_time'] . ':00')
+                ->where('jam_selesai', '>', $data['start_time'] . ':00')
+                ->exists();
 
+            if ($conflict) {
+                throw ValidationException::withMessages([
+                    'start_time' => 'Jam bertabrakan dengan slot reguler lain pada tanggal yang sama.',
+                ]);
+            }
+
+            DB::table('regular_slots')
+                ->where('id', $record->id)
+                ->update([
+                    'jam_mulai' => $data['start_time'] . ':00',
+                    'jam_selesai' => $data['end_time'] . ':00',
+                    'kapasitas' => $data['quota'],
+                    'status' => $data['status'],
+                ]);
+
+            // Ambil tanggal dari record slot yang sedang diperbarui.
+            return substr((string) $record->tanggal, 0, 10);
+        }, 3);
+
+        return redirect()
+            ->route('admin.reguler.index', [
+                'month' => substr($slotDate, 0, 7),
+                'date' => $slotDate,
+            ])
+            ->with('success', 'Pengaturan slot berhasil diperbarui.');
+    }
 }

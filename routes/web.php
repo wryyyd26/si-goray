@@ -98,6 +98,7 @@ Route::get('/', function (Request $request) {
                     'remaining' => (int) ($event['remaining'] ?? 0),
                     'total' => (int) ($event['total'] ?? 0),
                     'price' => $event['price'] ?? 'Harga belum tersedia',
+                    'schedules' => $event['schedules'] ?? [],
                 ];
             });
         }
@@ -366,18 +367,26 @@ Route::get('/events', function (Request $request) {
 
                 $categoryLabel = $categoryLabels[$categorySlug] ?? 'Event';
 
+
                 return [
                     'id' => $event['id'] ?? '',
                     'title' => $event['title'] ?? 'Event',
                     'description' => $event['description'] ?? '',
+
                     'image' => $event['image_url']
                         ?? $event['image']
                         ?? 'images/events/futsal.jpg',
+
                     'category' => $categoryLabel,
+
                     'remaining' => (int) ($event['remaining'] ?? 0),
                     'total' => (int) ($event['total'] ?? 0),
+
                     'price' => $event['price'] ?? null,
                     'price_amount' => $event['price_amount'] ?? null,
+
+                    // PENTING: teruskan data tanggal dan jam dari API
+                    'schedules' => $event['schedules'] ?? [],
                 ];
             }
         );
@@ -391,7 +400,7 @@ Route::get('/events', function (Request $request) {
             $searchSlug = mb_strtolower($search);
 
             $events = $events->filter(
-                fn (array $event) => str_contains(
+                fn(array $event) => str_contains(
                     mb_strtolower((string) $event['title']),
                     $searchSlug
                 )
@@ -405,7 +414,7 @@ Route::get('/events', function (Request $request) {
         */
         if ($categorySlug !== '' && $categorySlug !== 'semua') {
             $events = $events->filter(
-                fn (array $event) => mb_strtolower(
+                fn(array $event) => mb_strtolower(
                     (string) $event['category']
                 ) === $categorySlug
             );
@@ -622,6 +631,14 @@ Route::prefix('admin')->name('admin.')->middleware(\App\Http\Middleware\EnsureSi
         'store',
     ])->name('reguler.generate-bulanan');
 
+
+    // Pengaturan kuota massal seluruh sesi pada bulan yang dipilih.
+    Route::post('/reguler/kuota-bulanan', [
+        \App\Http\Controllers\Admin\MonthlyRegularQuotaController::class,
+        'store',
+    ])->name('reguler.kuota-bulanan.store');
+
+
     // Atur kapasitas tribun dan kuota 6 sesi per tanggal.
     Route::post('/reguler/kuota-harian', [
         \App\Http\Controllers\Admin\DailyRegularQuotaController::class,
@@ -641,6 +658,7 @@ Route::prefix('admin')->name('admin.')->middleware(\App\Http\Middleware\EnsureSi
         ->name('reguler.update');
 
 
+
     // Edit satu slot reguler berdasarkan UUID.
     Route::get(
         '/reguler/slots/{slotId}/edit',
@@ -656,6 +674,7 @@ Route::prefix('admin')->name('admin.')->middleware(\App\Http\Middleware\EnsureSi
     )
         ->whereUuid('slotId')
         ->name('reguler.slots.update');
+
 
     // Tarif reguler: dilindungi middleware EnsureSiGorayAdmin pada group ini.
     Route::put('/reguler/tarif', [\App\Http\Controllers\Admin\RegularTariffController::class, 'update'])

@@ -11,7 +11,7 @@ class WargaKotaValidator
      *
      * 3576 = Kota Mojokerto
      *
-     * 357601 = Prajurit Kulon
+    * 357601 = Prajurit Kulon
      * 357602 = Magersari
      * 357603 = Kranggan
      */
@@ -150,7 +150,7 @@ class WargaKotaValidator
         }
 
         /*
-         * 8. Tentukan apakah kode wilayah
+         * 8. Menentukan apakah kode wilayah
          * termasuk wilayah Kota Mojokerto.
          */
         $statusWargaKota = in_array(

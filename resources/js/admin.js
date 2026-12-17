@@ -291,7 +291,7 @@ document.addEventListener("DOMContentLoaded", () => {
             return;
         }
 
-        // Pertahankan urutan session_number (urutan penambahan), bukan urutan jam.
+        // urutan session_number (urutan penambahan), bukan urutan jam.
         const orderedSessions = [...sessions].sort(
             (a, b) => toNumber(a.session_number) - toNumber(b.session_number),
         );

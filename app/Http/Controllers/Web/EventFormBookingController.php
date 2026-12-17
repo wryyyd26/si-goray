@@ -7,6 +7,7 @@ use App\Models\Booking;
 use App\Models\EventSchedule;
 use App\Models\Identity;
 use App\Services\BookingService;
+use App\Services\FreeBookingConfirmationService;
 use App\Services\IdentityService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -49,10 +50,7 @@ class EventFormBookingController extends Controller
         $user = $request->user('web');
         abort_unless($user, 403);
 
-        if (mb_strtolower(trim($data['email'])) !== mb_strtolower(trim((string) $user->no_hp_email))) {
-            return back()->withErrors(['email' => 'Email harus sesuai dengan akun yang sedang login.'])
-                ->withInput($request->except(['nik', 'tanggal_lahir']));
-        }
+        // Email formulir bukan identitas akun; kepemilikan tetap berdasarkan user_id.
 
         $schedule = EventSchedule::query()
             ->whereKey($data['event_schedule_id'])
@@ -92,12 +90,28 @@ class EventFormBookingController extends Controller
                     throw new InvalidArgumentException('Kategori warga tidak sesuai dengan hasil validasi NIK.');
                 }
 
-                return $bookings->createBooking([
+                $booking = $bookings->createBooking([
                     'user_id' => (string) $user->id,
                     'identity_id' => (string) $identity->id,
                     'jenis_booking' => 'EVENT',
                     'event_schedule_id' => $data['event_schedule_id'],
                 ]);
+
+                // Konfirmasi non-retribusi dalam transaksi pembuatan booking.
+                // Keputusan retribusi berasal dari BookingService, bukan form.
+                if (!$booking->retribusi_diperlukan) {
+                    app(FreeBookingConfirmationService::class)->confirm(
+                        (string) $booking->id,
+                        (string) $user->id
+                    );
+
+                    $booking->refresh();
+                    if ($booking->status_booking !== 'CONFIRMED' || !$booking->activeQrTicket) {
+                        throw new RuntimeException('Konfirmasi gratis belum menghasilkan tiket aktif.');
+                    }
+                }
+
+                return $booking;
             });
         } catch (RuntimeException $e) {
             report($e);
