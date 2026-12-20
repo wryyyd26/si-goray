@@ -28,7 +28,7 @@
             </div>
         </div>
         <div class="hero-image">
-            <img src="{{ asset('storage/images/Vector-Gor.png') }}"
+            <img src="{{ asset('images/Vector-Gor.png') }}"
                 alt="Ilustrasi GOR Seni Majapahit Kota Mojokerto">
         </div>
     </div>

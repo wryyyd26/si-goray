@@ -771,6 +771,11 @@ Route::prefix('admin')->name('admin.')->middleware(\App\Http\Middleware\EnsureSi
     |--------------------------------------------------------------------------
     */
 
+    // Pencarian Global Admin (session admin)
+    Route::get('/search', [\App\Http\Controllers\Admin\AdminGlobalSearchController::class, 'index'])
+        ->middleware('throttle:60,1')
+        ->name('search');
+
     // Notifikasi Admin SI-GORAY (session admin, bukan user Sanctum).
     Route::get('/notifications/feed', [\App\Http\Controllers\Admin\AdminNotificationController::class, 'feed'])
         ->name('notifications.feed');
@@ -820,6 +825,11 @@ Route::prefix('admin')->name('admin.')->middleware(\App\Http\Middleware\EnsureSi
         AdminEventController::class,
         'update',
     ])->name('events.update');
+
+    Route::delete('/events/{event}', [
+        AdminEventController::class,
+        'destroy',
+    ])->name('events.destroy');
 
 
     /*

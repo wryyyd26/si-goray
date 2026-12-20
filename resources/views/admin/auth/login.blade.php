@@ -7,7 +7,7 @@
         <title>Admin MAJA-TIX</title>
 
         {{-- Favicon --}}
-        <link rel="icon" href="{{ asset('images/Logo-Si-goray.png') }}" type="image/png">
+        <link rel="icon" href="{{ asset('images/Logo-Maja-tix.png') }}" type="image/png">
 
         {{-- Google Font & Material Symbols (sama dengan layout admin) --}}
         <link rel="preconnect" href="https://fonts.googleapis.com">

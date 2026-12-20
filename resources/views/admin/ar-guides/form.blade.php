@@ -6,7 +6,7 @@
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>{{ $isEdit ? 'Edit' : 'Tambah' }} Panduan AR - SI-GORAY</title>
+        <title>{{ $isEdit ? 'Edit' : 'Tambah' }} Panduan AR - MAJA-TIX</title>
 
         <style>
             * {
@@ -152,13 +152,13 @@
     </head>
 
     <body>
-        <header>SI-GORAY · Admin</header>
+        <header>MAJA-TIX · Admin</header>
 
         <main>
             <section class="card">
                 <h1>{{ $isEdit ? 'Edit Panduan AR' : 'Tambah Panduan AR' }}</h1>
 
-                <p class="subtitle"> Lengkapi informasi panduan Augmented Reality untuk halaman publik SI-GORAY. </p>
+                <p class="subtitle"> Lengkapi informasi panduan Augmented Reality untuk halaman publik MAJA-TIX. </p>
 
                 @if ($errors->any()) <div class="errors"> <strong>Periksa kembali data berikut:</strong>
                     <ul> @foreach ($errors->all() as $error) <li>{{ $error }}</li> @endforeach </ul>

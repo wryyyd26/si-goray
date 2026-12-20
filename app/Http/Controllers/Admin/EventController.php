@@ -595,4 +595,59 @@ class EventController extends Controller
             'aktif' => true,
         ]);
     }
+
+        /**
+     * Hapus event beserta jadwal, tarif, dan poster.
+     * Ditolak jika event sudah memiliki booking.
+     */
+    public function destroy(Event $event)
+    {
+        $posterPath = $event->gambar;
+        $eventName = $event->nama_event;
+
+        $deleted = DB::transaction(function () use ($event) {
+            // Kunci jadwal agar tidak ada booking baru masuk selama proses hapus.
+            $schedules = $event->schedules()->lockForUpdate()->get();
+
+            $hasScheduleBookings = $schedules->contains(
+                fn (EventSchedule $schedule) => (int) $schedule->kuota_terpakai > 0
+                    || $schedule->bookings()->exists()
+            );
+
+            $tariffs = TariffReference::query()
+                ->where('event_id', $event->id)
+                ->get();
+
+            $hasTariffBookings = $tariffs->contains(
+                fn (TariffReference $tariff) => $tariff->bookings()->exists()
+            );
+
+            if ($hasScheduleBookings || $hasTariffBookings) {
+                return false;
+            }
+
+            TariffReference::query()->where('event_id', $event->id)->delete();
+            $event->schedules()->delete();
+            $event->delete();
+
+            return true;
+        });
+
+        if (!$deleted) {
+            return redirect()
+                ->route('admin.events.index')
+                ->with('error', 'Event "' . $eventName . '" tidak dapat dihapus karena sudah memiliki booking.');
+        }
+
+        // Hapus poster setelah transaksi berhasil.
+        if ($posterPath && Storage::disk('public')->exists($posterPath)) {
+            Storage::disk('public')->delete($posterPath);
+        }
+
+        return redirect()
+            ->route('admin.events.index')
+            ->with('success', 'Event "' . $eventName . '" berhasil dihapus.');
+    }
 }
+
+

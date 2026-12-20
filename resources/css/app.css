@@ -1546,7 +1546,7 @@ body {
         font-size: 12px;
     }
 
-    .ar-navbar-button span:last-child {
+    .ar-navbar-button span:not(.material-symbols-rounded) {
         display: none;
     }
 }
@@ -2256,9 +2256,12 @@ Scoped: .home-event-section (tidak mengubah hero/navbar/footer)
 .home-event-section .filter-button:hover {
     color: var(--he-red);
     border-color: var(--he-red);
+    background: rgba(215, 25, 32, 0.06);
 }
 .home-event-section .filter-button.active,
-.home-event-section .filter-button[aria-current="page"] {
+.home-event-section .filter-button[aria-current="page"],
+.home-event-section .filter-button.active:hover,
+.home-event-section .filter-button[aria-current="page"]:hover {
     color: #fff;
     border-color: var(--he-red);
     background: var(--he-red);
@@ -3465,6 +3468,114 @@ Scoped: .home-event-section (tidak mengubah hero/navbar/footer)
     background: var(--regular-red);
 }
 
+.regular-day.is-event {
+    background: rgba(245, 158, 11, 0.11);
+    border-color: rgba(217, 119, 6, 0.45);
+}
+
+.regular-day.is-event:hover:not(:disabled) {
+    background: rgba(245, 158, 11, 0.2);
+    border-color: #b45309;
+    transform: translateY(-2px);
+}
+
+.regular-day.is-event.selected,
+.regular-day.is-event.selected:hover:not(:disabled) {
+    background: rgba(245, 158, 11, 0.2);
+    border: 2px solid #d97706;
+    box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.14);
+}
+
+.regular-day.is-event .day-top-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 9px;
+}
+
+.regular-day.is-event .day-top-row .day-number {
+    margin-bottom: 0;
+    color: #92400e;
+}
+
+.day-event-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(217, 119, 6, 0.16);
+    color: #b45309;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.regular-day.is-event .day-status {
+    color: #92400e;
+}
+
+.regular-day .day-event-title {
+    display: -webkit-box;
+    -webkit-line-clamp: 1;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: #78350f;
+    font-weight: 600;
+}
+
+.regular-progress.is-event {
+    background: rgba(245, 158, 11, 0.22);
+}
+
+.regular-progress.is-event span {
+    background: #d97706;
+}
+
+.regular-legend .legend-event::before {
+    background: #d97706;
+}
+
+.regular-event-card {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+    padding: 18px 20px;
+    border-radius: 16px;
+    border: 1px solid rgba(217, 119, 6, 0.35);
+    background: rgba(245, 158, 11, 0.08);
+}
+
+.regular-event-card-info {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+    min-width: 0;
+}
+
+.regular-event-card-info strong {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--regular-navy);
+}
+
+.regular-event-card-info small {
+    font-size: 12.5px;
+    color: var(--regular-ink-soft);
+}
+
+.regular-event-card-btn {
+    text-decoration: none;
+    white-space: nowrap;
+}
+
 .regular-legend .legend-unavailable::before {
     background: rgba(23, 32, 51, .33);
 }
@@ -3912,8 +4023,14 @@ body.regular-modal-open {
        The small-screen dot avoids overflowing a seven-column calendar. */
     .regular-day .day-status,
     .regular-day .day-quota,
+    .regular-day .day-event-badge,
     .regular-day .regular-progress {
         display: none;
+    }
+
+    .regular-day.is-event .day-top-row {
+        justify-content: center;
+        margin-bottom: 8px;
     }
 
     .regular-day::after {
@@ -3924,6 +4041,10 @@ body.regular-modal-open {
         margin: auto;
         border-radius: 50%;
         background: var(--regular-red);
+    }
+
+    .regular-day.is-event::after {
+        background: #d97706;
     }
 
     .regular-day:disabled::after {

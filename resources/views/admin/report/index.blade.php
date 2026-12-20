@@ -10,19 +10,14 @@
             <div>
                 <h1>Laporan</h1>
                 <p>
-                    Pantau dan rekap data operasional SI-GORAY
+                    Pantau dan rekap data operasional MAJA-TIX
                     berdasarkan periode yang dipilih.
                 </p>
             </div>
 
             @php
                 $exportUrl = fn(string $format) => \Illuminate\Support\Facades\Route::has('admin.report.export')
-                    ? route('admin.report.export', [
-                        'format' => $format,
-                        'tanggal_mulai' => $tanggalMulai,
-                        'tanggal_akhir' => $tanggalAkhir,
-                        'jenis' => $jenis,
-                    ])
+                    ? route('admin.report.export', ['format' => $format])
                     : '';
             @endphp
 
@@ -180,7 +175,7 @@
                                     {{ \Carbon\Carbon::parse($item['tanggal'])->format('d M Y') }}
                                 </td>
                                 <td>
-                                    <span class="report-code">
+                                    <span class="report-code" title="{{ $item['kode'] }}">
                                         {{ $item['kode'] }}
                                     </span>
                                 </td>
@@ -224,11 +219,15 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr>
-                                <td colspan="8" class="report-empty">
-                                    <span class="material-symbols-rounded">search_off</span>
-                                    <strong>Data laporan tidak ditemukan</strong>
-                                    <p>Coba ubah periode atau jenis laporan.</p>
+                            <tr class="report-empty-row">
+                                <td colspan="8" class="report-empty-cell">
+                                    <div class="report-empty-state">
+                                        <div class="report-empty-icon" aria-hidden="true">
+                                            <span class="material-symbols-rounded">search_off</span>
+                                        </div>
+                                        <h3>Data laporan tidak ditemukan</h3>
+                                        <p>Coba ubah periode tanggal atau jenis laporan yang dipilih.</p>
+                                    </div>
                                 </td>
                             </tr>
                         @endforelse
@@ -237,64 +236,15 @@
             </div>
         </div>
 
-        <p class="report-data-note" style="margin-top:16px;display:flex;align-items:flex-start;gap:8px;">
+        <div class="report-data-note" role="note">
             <span class="material-symbols-rounded" aria-hidden="true">info</span>
-            <span>
-                Laporan menampilkan data dari database SI-GORAY. Registrasi dihitung berdasarkan tanggal pembuatan akun,
+            <p>
+                Laporan menampilkan data dari database MAJA-TIX. Registrasi dihitung berdasarkan tanggal pembuatan akun,
                 tiket digunakan berdasarkan waktu pemindaian gerbang yang berhasil, dan pembayaran berdasarkan
                 tanggal transaksi dibuat (bukan tanggal penyelesaian pembayaran).
                 File Excel dan PDF mengikuti filter laporan yang dipilih.
-            </span>
-        </p>
+            </p>
+        </div>
 
     </div>
-
-<script>
-(() => {
-    const form = document.querySelector('.report-filter-form');
-    const buttons = document.querySelectorAll('[data-report-export]');
-    if (!form || !buttons.length) return;
-
-    for (const button of buttons) {
-        button.addEventListener('click', async () => {
-            if (!form.reportValidity()) return;
-            const params = new URLSearchParams(new FormData(form));
-            const url = button.dataset.exportUrl + '?' + params.toString();
-            buttons.forEach(b => { b.disabled = true; });
-            try {
-                const response = await fetch(url, {
-                    credentials: 'same-origin',
-                    headers: { 'Accept': 'application/json' }
-                });
-                if (!response.ok) {
-                    let message = 'Gagal mengekspor laporan.';
-                    try {
-                        const data = await response.json();
-                        message = data.message || Object.values(data.errors || {}).flat().join(' ') || message;
-                    } catch (_) {}
-                    window.alert(message);
-                    return;
-                }
-                const disposition = response.headers.get('Content-Disposition') || '';
-                const filenameMatch = disposition.match(/filename\*?=(?:UTF-8''|\")?([^\";]+)/i);
-                const filename = filenameMatch
-                    ? decodeURIComponent(filenameMatch[1].replace(/^\"|\"$/g, '').trim())
-                    : `laporan-sigoray.${button.dataset.reportExport === 'excel' ? 'xlsx' : 'pdf'}`;
-                const objectUrl = URL.createObjectURL(await response.blob());
-                const anchor = document.createElement('a');
-                anchor.href = objectUrl;
-                anchor.download = filename;
-                document.body.appendChild(anchor);
-                anchor.click();
-                anchor.remove();
-                setTimeout(() => URL.revokeObjectURL(objectUrl), 10000);
-            } catch (_) {
-                window.alert('Tidak dapat terhubung ke server untuk mengekspor laporan.');
-            } finally {
-                buttons.forEach(b => { b.disabled = false; });
-            }
-        });
-    }
-})();
-</script>
 @endsection

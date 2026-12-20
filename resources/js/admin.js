@@ -32,7 +32,9 @@ if (sidebarOverlay) {
 ===================================================== */
 const themeToggle = document.getElementById("themeToggle");
 const themeIcon = document.getElementById("themeIcon");
-let lineChart, donutChart;
+let bookingChart, donutChart;
+let donutHasData = false;
+const chartNumberFmt = new Intl.NumberFormat("id-ID");
 
 // Fungsi untuk mendapatkan warna berdasarkan tema saat ini
 function getChartColors() {
@@ -40,28 +42,36 @@ function getChartColors() {
     return {
         textColor: isDark ? "#9ca3af" : "#6b7280",
         gridColor: isDark ? "#293241" : "#e5e7eb",
-        regulerLine: isDark ? "#d5d9e2" : "#172033",
-        eventLine: "#f4c430", // Gold
-        success: "#009432",
-        warning: "#f4c430",
-        danger: "#d71920",
+        regulerBar: isDark ? "#e2e8f0" : "#172033",
+        regulerBarHover: isDark ? "#ffffff" : "#25334d",
+        eventBar: isDark ? "#fbbf24" : "#d97706",
+        eventBarHover: isDark ? "#fcd34d" : "#b45309",
+        success: isDark ? "#4ade80" : "#15803d",
+        warning: isDark ? "#fbbf24" : "#d97706",
+        danger: isDark ? "#f87171" : "#d71920",
+        emptyRing: isDark ? "#293241" : "#e5e7eb",
         donutBg: isDark ? "#18202d" : "#ffffff",
+        tooltipBg: isDark ? "#0f172a" : "#172033",
+        tooltipText: "#f8fafc",
+        tooltipBorder: isDark ? "#334155" : "#172033",
     };
 }
 
 // Inisialisasi Chart.js
 // SIGORAY_DASHBOARD_BINDINGS_V1: data dibaca dari Blade; halaman lain aman.
 function initCharts() {
+    if (typeof Chart === "undefined") return;
+
     const dashboard = window.SIGORAY_DASHBOARD || {};
     const booking = dashboard.booking || {};
     const payment = dashboard.payment || {};
     const colors = getChartColors();
 
-    // 1. Line Chart (Grafik Pemesanan)
-    const ctxLine = document.getElementById("bookingChart");
-    if (ctxLine) {
-        lineChart = new Chart(ctxLine, {
-            type: "line",
+    // 1. Bar Chart (Grafik Pemesanan)
+    const ctxBooking = document.getElementById("bookingChart");
+    if (ctxBooking) {
+        bookingChart = new Chart(ctxBooking, {
+            type: "bar",
             data: {
                 labels: booking.labels || [
                     "Jan",
@@ -81,37 +91,70 @@ function initCharts() {
                     {
                         label: "Reguler",
                         data: booking.regular || Array(12).fill(0),
-                        borderColor: colors.regulerLine,
-                        backgroundColor: colors.regulerLine,
-                        tension: 0.4,
-                        borderWidth: 2,
-                        pointRadius: 4,
-                        pointBackgroundColor: colors.regulerLine,
+                        backgroundColor: colors.regulerBar,
+                        hoverBackgroundColor: colors.regulerBarHover,
+                        borderRadius: {
+                            topLeft: 6,
+                            topRight: 6,
+                            bottomLeft: 0,
+                            bottomRight: 0,
+                        },
+                        borderSkipped: "bottom",
+                        maxBarThickness: 22,
+                        barPercentage: 0.78,
+                        categoryPercentage: 0.68,
                     },
                     {
                         label: "Event",
                         data: booking.event || Array(12).fill(0),
-                        borderColor: colors.eventLine,
-                        backgroundColor: colors.eventLine,
-                        tension: 0.4,
-                        borderWidth: 2,
-                        pointRadius: 4,
-                        pointBackgroundColor: colors.eventLine,
+                        backgroundColor: colors.eventBar,
+                        hoverBackgroundColor: colors.eventBarHover,
+                        borderRadius: {
+                            topLeft: 6,
+                            topRight: 6,
+                            bottomLeft: 0,
+                            bottomRight: 0,
+                        },
+                        borderSkipped: "bottom",
+                        maxBarThickness: 22,
+                        barPercentage: 0.78,
+                        categoryPercentage: 0.68,
                     },
                 ],
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
+                interaction: {
+                    mode: "index",
+                    intersect: false,
+                },
                 plugins: {
-                    legend: { display: false }, // Sembunyikan legend bawaan, pakai custom HTML
+                    legend: { display: false },
+                    tooltip: {
+                        backgroundColor: colors.tooltipBg,
+                        titleColor: colors.tooltipText,
+                        bodyColor: colors.tooltipText,
+                        borderColor: colors.tooltipBorder,
+                        borderWidth: 1,
+                        padding: 10,
+                        cornerRadius: 8,
+                        displayColors: true,
+                        callbacks: {
+                            label: (ctx) =>
+                                ` ${ctx.dataset.label}: ${chartNumberFmt.format(ctx.parsed.y ?? 0)} pemesanan`,
+                        },
+                    },
                 },
                 scales: {
                     y: {
                         beginAtZero: true,
                         grace: "10%",
                         grid: { color: colors.gridColor },
-                        ticks: { color: colors.textColor },
+                        ticks: {
+                            color: colors.textColor,
+                            precision: 0,
+                        },
                     },
                     x: {
                         grid: { display: false },
@@ -120,38 +163,78 @@ function initCharts() {
                 },
             },
         });
+
+        // Legend interaktif untuk toggle batang Reguler / Event
+        document
+            .querySelectorAll(".chart-legend-custom [data-dataset-index]")
+            .forEach((btn) => {
+                btn.addEventListener("click", () => {
+                    if (!bookingChart) return;
+                    const idx = Number(btn.dataset.datasetIndex);
+                    const isVisible = bookingChart.isDatasetVisible(idx);
+                    bookingChart.setDatasetVisibility(idx, !isVisible);
+                    btn.classList.toggle("is-muted", isVisible);
+                    btn.setAttribute("aria-pressed", String(!isVisible));
+                    bookingChart.update();
+                });
+            });
     }
 
     // 2. Donut Chart (Status Pembayaran)
     const ctxDonut = document.getElementById("paymentChart");
     if (ctxDonut) {
+        const successCount = Number(payment.success || 0);
+        const pendingCount = Number(payment.pending || 0);
+        const failedCount = Number(payment.failed || 0);
+        const total = successCount + pendingCount + failedCount;
+        donutHasData = total > 0;
+
         donutChart = new Chart(ctxDonut, {
             type: "doughnut",
             data: {
-                labels: ["Selesai", "Menunggu", "Ditolak"],
+                labels: donutHasData
+                    ? ["Selesai", "Menunggu", "Gagal / Batal"]
+                    : ["Belum ada data"],
                 datasets: [
                     {
-                        data: [
-                            payment.success || 0,
-                            payment.pending || 0,
-                            payment.failed || 0,
-                        ],
-                        backgroundColor: [
-                            colors.success,
-                            colors.warning,
-                            colors.danger,
-                        ],
-                        borderWidth: 4,
+                        data: donutHasData
+                            ? [successCount, pendingCount, failedCount]
+                            : [1],
+                        backgroundColor: donutHasData
+                            ? [colors.success, colors.warning, colors.danger]
+                            : [colors.emptyRing],
+                        borderWidth: donutHasData ? 3 : 0,
                         borderColor: colors.donutBg,
+                        hoverOffset: donutHasData ? 4 : 0,
                     },
                 ],
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
-                cutout: "70%",
+                cutout: "72%",
                 plugins: {
                     legend: { display: false },
+                    tooltip: {
+                        enabled: donutHasData,
+                        backgroundColor: colors.tooltipBg,
+                        titleColor: colors.tooltipText,
+                        bodyColor: colors.tooltipText,
+                        borderColor: colors.tooltipBorder,
+                        borderWidth: 1,
+                        padding: 10,
+                        cornerRadius: 8,
+                        callbacks: {
+                            label: (ctx) => {
+                                const val = Number(ctx.parsed || 0);
+                                const pct =
+                                    total > 0
+                                        ? Math.round((val / total) * 100)
+                                        : 0;
+                                return ` ${ctx.label}: ${chartNumberFmt.format(val)} (${pct}%)`;
+                            },
+                        },
+                    },
                 },
             },
         });
@@ -160,26 +243,39 @@ function initCharts() {
 
 // Update konfigurasi warna chart saat tema berganti
 function updateChartsTheme() {
-    if (!lineChart || !donutChart) return;
     const colors = getChartColors();
 
-    // Update Line Chart
-    lineChart.data.datasets[0].borderColor = colors.regulerLine;
-    lineChart.data.datasets[0].backgroundColor = colors.regulerLine;
-    lineChart.data.datasets[0].pointBackgroundColor = colors.regulerLine;
-    lineChart.options.scales.y.grid.color = colors.gridColor;
-    lineChart.options.scales.y.ticks.color = colors.textColor;
-    lineChart.options.scales.x.ticks.color = colors.textColor;
-    lineChart.update();
+    if (bookingChart) {
+        bookingChart.data.datasets[0].backgroundColor = colors.regulerBar;
+        bookingChart.data.datasets[0].hoverBackgroundColor =
+            colors.regulerBarHover;
+        bookingChart.data.datasets[1].backgroundColor = colors.eventBar;
+        bookingChart.data.datasets[1].hoverBackgroundColor =
+            colors.eventBarHover;
 
-    // Update Donut Chart
-    donutChart.data.datasets[0].borderColor = colors.donutBg;
-    donutChart.update();
+        bookingChart.options.scales.y.grid.color = colors.gridColor;
+        bookingChart.options.scales.y.ticks.color = colors.textColor;
+        bookingChart.options.scales.x.ticks.color = colors.textColor;
+        bookingChart.options.plugins.tooltip.backgroundColor = colors.tooltipBg;
+        bookingChart.options.plugins.tooltip.borderColor = colors.tooltipBorder;
+        bookingChart.update();
+    }
+
+    if (donutChart) {
+        donutChart.data.datasets[0].borderColor = colors.donutBg;
+        donutChart.data.datasets[0].backgroundColor = donutHasData
+            ? [colors.success, colors.warning, colors.danger]
+            : [colors.emptyRing];
+        donutChart.options.plugins.tooltip.backgroundColor = colors.tooltipBg;
+        donutChart.options.plugins.tooltip.borderColor = colors.tooltipBorder;
+        donutChart.update();
+    }
 }
 
 // Cek Local Storage untuk Theme saat pertama load
 const savedTheme = localStorage.getItem("sigoray-theme");
 if (savedTheme === "dark") {
+    document.documentElement.classList.add("dark");
     document.body.classList.add("dark");
     if (themeIcon) themeIcon.textContent = "light_mode";
 }
@@ -192,6 +288,7 @@ if (themeToggle) {
     themeToggle.addEventListener("click", function () {
         document.body.classList.toggle("dark");
         const isDark = document.body.classList.contains("dark");
+        document.documentElement.classList.toggle("dark", isDark);
 
         if (isDark) {
             localStorage.setItem("sigoray-theme", "dark");
@@ -688,6 +785,78 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 });
 
+// FITUR EVENT (KONFIFMASI HAPUS)
+document.addEventListener("DOMContentLoaded", function () {
+    const modal = document.getElementById("eventDeleteModal");
+    if (!modal) return;
+
+    const nameEl = modal.querySelector("[data-event-delete-name]");
+    const confirmBtn = modal.querySelector("[data-event-delete-confirm]");
+    const confirmLabel = modal.querySelector("[data-event-delete-label]");
+    const cancelBtn = modal.querySelector(".event-modal-btn-cancel");
+    let activeForm = null;
+    let lastTrigger = null;
+
+    function resetConfirm() {
+        confirmBtn.disabled = false;
+        confirmLabel.textContent = "Ya, Hapus";
+    }
+
+    function openModal(form) {
+        activeForm = form;
+        lastTrigger = form.querySelector("button");
+        nameEl.textContent = '"' + (form.dataset.eventName || "") + '"';
+        resetConfirm();
+        modal.hidden = false;
+        requestAnimationFrame(function () {
+            modal.classList.add("is-open");
+        });
+        document.body.style.overflow = "hidden";
+        cancelBtn.focus();
+    }
+
+    function closeModal() {
+        if (confirmBtn.disabled) return; // sedang proses hapus
+        modal.classList.remove("is-open");
+        document.body.style.overflow = "";
+        setTimeout(function () {
+            modal.hidden = true;
+        }, 150);
+        activeForm = null;
+        if (lastTrigger) lastTrigger.focus();
+    }
+
+    document.querySelectorAll(".js-event-delete-form").forEach(function (form) {
+        form.addEventListener("submit", function (e) {
+            e.preventDefault();
+            openModal(form);
+        });
+    });
+
+    modal.querySelectorAll("[data-event-delete-cancel]").forEach(function (el) {
+        el.addEventListener("click", closeModal);
+    });
+
+    document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape" && !modal.hidden) closeModal();
+    });
+
+    confirmBtn.addEventListener("click", function () {
+        if (!activeForm) return;
+        confirmBtn.disabled = true;
+        confirmLabel.textContent = "Menghapus...";
+        activeForm.submit(); // submit() tidak memicu event submit, jadi modal tidak terbuka lagi
+    });
+
+    // Pulihkan tombol jika pengguna kembali lewat tombol Back browser.
+    window.addEventListener("pageshow", function () {
+        resetConfirm();
+        modal.classList.remove("is-open");
+        modal.hidden = true;
+        document.body.style.overflow = "";
+    });
+});
+
 // SEARCH USER
 
 document.addEventListener("DOMContentLoaded", function () {
@@ -732,8 +901,12 @@ document.addEventListener("DOMContentLoaded", function () {
         const closeButton = document.getElementById("closeOfficerModal");
         const cancelButton = document.getElementById("cancelOfficerModal");
         const saveCreateButton = document.getElementById("saveOfficerCreate");
-        const closeEditButton = document.getElementById("closeOfficerEditModal");
-        const cancelEditButton = document.getElementById("cancelOfficerEditModal");
+        const closeEditButton = document.getElementById(
+            "closeOfficerEditModal",
+        );
+        const cancelEditButton = document.getElementById(
+            "cancelOfficerEditModal",
+        );
         const saveEditButton = document.getElementById("saveOfficerEdit");
         const searchInput = document.getElementById("officerSearch");
         const statusFilter = document.getElementById("officerStatusFilter");
@@ -746,7 +919,9 @@ document.addEventListener("DOMContentLoaded", function () {
         const statusDialog = document.getElementById("officerStatusDialog");
         const confirmIcon = document.getElementById("officerConfirmIcon");
         const confirmTitle = document.getElementById("officerConfirmTitle");
-        const confirmDescription = document.getElementById("officerConfirmDescription");
+        const confirmDescription = document.getElementById(
+            "officerConfirmDescription",
+        );
         const confirmCancel = document.getElementById("officerConfirmCancel");
         const confirmSubmit = document.getElementById("officerConfirmSubmit");
 
@@ -758,8 +933,10 @@ document.addEventListener("DOMContentLoaded", function () {
             phone: document.getElementById("editOfficerPhone"),
         };
 
-        const inputValue = (id) => document.getElementById(id)?.value.trim() || "";
-        const csrf = page.dataset.csrfToken ||
+        const inputValue = (id) =>
+            document.getElementById(id)?.value.trim() || "";
+        const csrf =
+            page.dataset.csrfToken ||
             document.querySelector('meta[name="csrf-token"]')?.content;
         const storeUrl = page.dataset.storeUrl;
         let busy = false;
@@ -770,7 +947,9 @@ document.addEventListener("DOMContentLoaded", function () {
             target.classList.add("show");
             target.setAttribute("aria-hidden", "false");
             document.body.style.overflow = "hidden";
-            const firstInput = target.querySelector("input:not([type='hidden'])");
+            const firstInput = target.querySelector(
+                "input:not([type='hidden'])",
+            );
             if (firstInput) setTimeout(() => firstInput.focus(), 100);
         }
 
@@ -778,8 +957,10 @@ document.addEventListener("DOMContentLoaded", function () {
             if (!target) return;
             target.classList.remove("show");
             target.setAttribute("aria-hidden", "true");
-            if (!modal.classList.contains("show") &&
-                !editModal.classList.contains("show")) {
+            if (
+                !modal.classList.contains("show") &&
+                !editModal.classList.contains("show")
+            ) {
                 document.body.style.overflow = "";
             }
         }
@@ -813,14 +994,18 @@ document.addEventListener("DOMContentLoaded", function () {
         }
 
         async function sendRequest(url, method, data = null) {
-            if (!url) throw new Error("Alamat endpoint petugas belum tersedia.");
-            if (!csrf) throw new Error("Token CSRF tidak ditemukan. Muat ulang halaman.");
+            if (!url)
+                throw new Error("Alamat endpoint petugas belum tersedia.");
+            if (!csrf)
+                throw new Error(
+                    "Token CSRF tidak ditemukan. Muat ulang halaman.",
+                );
 
             const response = await fetch(url, {
                 method,
                 credentials: "same-origin",
                 headers: {
-                    "Accept": "application/json",
+                    Accept: "application/json",
                     "Content-Type": "application/json",
                     "X-Requested-With": "XMLHttpRequest",
                     "X-CSRF-TOKEN": csrf,
@@ -828,22 +1013,35 @@ document.addEventListener("DOMContentLoaded", function () {
                 ...(data !== null ? { body: JSON.stringify(data) } : {}),
             });
 
-            const isJson = (response.headers.get("content-type") || "")
-                .includes("application/json");
+            const isJson = (
+                response.headers.get("content-type") || ""
+            ).includes("application/json");
             const result = isJson ? await response.json() : {};
 
-            if (response.redirected || response.status === 401 ||
-                response.status === 403 || response.status === 419) {
-                throw new Error("Sesi admin sudah berakhir atau akses ditolak. Login kembali lalu ulangi.");
+            if (
+                response.redirected ||
+                response.status === 401 ||
+                response.status === 403 ||
+                response.status === 419
+            ) {
+                throw new Error(
+                    "Sesi admin sudah berakhir atau akses ditolak. Login kembali lalu ulangi.",
+                );
             }
             if (!response.ok) {
                 const messages = Object.values(result.errors || {})
-                    .flat().map(String);
-                throw new Error(messages.join("\n") || result.message ||
-                    `Permintaan gagal (HTTP ${response.status}).`);
+                    .flat()
+                    .map(String);
+                throw new Error(
+                    messages.join("\n") ||
+                        result.message ||
+                        `Permintaan gagal (HTTP ${response.status}).`,
+                );
             }
             if (!isJson) {
-                throw new Error("Server tidak memberikan respons JSON yang diharapkan.");
+                throw new Error(
+                    "Server tidak memberikan respons JSON yang diharapkan.",
+                );
             }
             return result;
         }
@@ -870,7 +1068,7 @@ document.addEventListener("DOMContentLoaded", function () {
         openButton?.addEventListener("click", () => openModal(modal));
         closeButton?.addEventListener("click", () => closeModal(modal));
         cancelButton?.addEventListener("click", () => closeModal(modal));
-        modal.addEventListener("click", event => {
+        modal.addEventListener("click", (event) => {
             if (event.target === modal) closeModal(modal);
         });
         saveCreateButton?.addEventListener("click", () => {
@@ -888,27 +1086,45 @@ document.addEventListener("DOMContentLoaded", function () {
         }
 
         closeEditButton?.addEventListener("click", () => closeModal(editModal));
-        cancelEditButton?.addEventListener("click", () => closeModal(editModal));
-        editModal.addEventListener("click", event => {
+        cancelEditButton?.addEventListener("click", () =>
+            closeModal(editModal),
+        );
+        editModal.addEventListener("click", (event) => {
             if (event.target === editModal) closeModal(editModal);
         });
         saveEditButton?.addEventListener("click", () => {
             const id = editFields.id?.value;
-            const row = [...tableBody.querySelectorAll("tr.officer-row")]
-                .find(item => item.dataset.id === id);
+            const row = [...tableBody.querySelectorAll("tr.officer-row")].find(
+                (item) => item.dataset.id === id,
+            );
             if (!row?.dataset.updateUrl) {
-                window.alert("Data petugas tidak ditemukan. Muat ulang halaman.");
+                window.alert(
+                    "Data petugas tidak ditemukan. Muat ulang halaman.",
+                );
                 return;
             }
-            submitRequest(saveEditButton, row.dataset.updateUrl, "PUT", readEditData());
+            submitRequest(
+                saveEditButton,
+                row.dataset.updateUrl,
+                "PUT",
+                readEditData(),
+            );
         });
 
         function openOfficerStatusDialog(row) {
-            if (!statusDialog || !confirmSubmit || !confirmIcon ||
-                !confirmTitle || !confirmDescription) return;
+            if (
+                !statusDialog ||
+                !confirmSubmit ||
+                !confirmIcon ||
+                !confirmTitle ||
+                !confirmDescription
+            )
+                return;
             pendingOfficerRow = row;
             const nextStatus = row.dataset.status !== "active";
-            const name = row.querySelector(".officer-name")?.textContent.trim() || "Petugas";
+            const name =
+                row.querySelector(".officer-name")?.textContent.trim() ||
+                "Petugas";
             const verb = nextStatus ? "Aktifkan" : "Nonaktifkan";
             const iconName = nextStatus ? "person_check" : "person_off";
             const mode = nextStatus ? "activate" : "deactivate";
@@ -929,7 +1145,7 @@ document.addEventListener("DOMContentLoaded", function () {
             if (!statusDialog.open) statusDialog.showModal();
         }
 
-        tableBody.addEventListener("click", event => {
+        tableBody.addEventListener("click", (event) => {
             const editButton = event.target.closest(".officer-edit-btn");
             const toggleButton = event.target.closest(".officer-toggle-btn");
             if (editButton) {
@@ -941,7 +1157,7 @@ document.addEventListener("DOMContentLoaded", function () {
         });
 
         confirmCancel?.addEventListener("click", () => statusDialog?.close());
-        statusDialog?.addEventListener("click", event => {
+        statusDialog?.addEventListener("click", (event) => {
             if (event.target === statusDialog) statusDialog.close();
         });
         statusDialog?.addEventListener("close", () => {
@@ -953,18 +1169,26 @@ document.addEventListener("DOMContentLoaded", function () {
                 window.alert("Alamat perubahan status tidak ditemukan.");
                 return;
             }
-            const saved = await submitRequest(confirmSubmit, row.dataset.statusUrl, "PATCH");
+            const saved = await submitRequest(
+                confirmSubmit,
+                row.dataset.statusUrl,
+                "PATCH",
+            );
             if (saved && statusDialog?.open) statusDialog.close();
         });
 
         function updateStatistics() {
             const rows = [...tableBody.querySelectorAll("tr.officer-row")];
             const total = rows.length;
-            const active = rows.filter(row => row.dataset.status === "active").length;
+            const active = rows.filter(
+                (row) => row.dataset.status === "active",
+            ).length;
             if (totalCount) totalCount.textContent = String(total);
             if (activeCount) activeCount.textContent = String(active);
-            if (inactiveCount) inactiveCount.textContent = String(total - active);
-            if (tableSummary) tableSummary.textContent = `Menampilkan ${total} petugas`;
+            if (inactiveCount)
+                inactiveCount.textContent = String(total - active);
+            if (tableSummary)
+                tableSummary.textContent = `Menampilkan ${total} petugas`;
         }
 
         function filterOfficers() {
@@ -972,9 +1196,11 @@ document.addEventListener("DOMContentLoaded", function () {
             const selectedStatus = statusFilter?.value || "all";
             const rows = tableBody.querySelectorAll("tr.officer-row");
             let visibleCount = 0;
-            rows.forEach(row => {
-                const isVisible = row.textContent.toLowerCase().includes(keyword) &&
-                    (selectedStatus === "all" || row.dataset.status === selectedStatus);
+            rows.forEach((row) => {
+                const isVisible =
+                    row.textContent.toLowerCase().includes(keyword) &&
+                    (selectedStatus === "all" ||
+                        row.dataset.status === selectedStatus);
                 row.style.display = isVisible ? "" : "none";
                 if (isVisible) visibleCount += 1;
             });
@@ -985,7 +1211,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
         searchInput?.addEventListener("input", filterOfficers);
         statusFilter?.addEventListener("change", filterOfficers);
-        document.addEventListener("keydown", event => {
+        document.addEventListener("keydown", (event) => {
             if (event.key !== "Escape") return;
             if (editModal.classList.contains("show")) closeModal(editModal);
             else if (modal.classList.contains("show")) closeModal(modal);
@@ -1003,8 +1229,8 @@ document.addEventListener("DOMContentLoaded", function () {
 })();
 
 /* =====================================================
-   GLOBAL SEARCH - SI-GORAY ADMIN
-   Tahap 1: UI dan interaksi
+   GLOBAL SEARCH - MAJA-TIX ADMIN
+   Terhubung ke endpoint Laravel GET /admin/search
 ===================================================== */
 
 document.addEventListener("DOMContentLoaded", function () {
@@ -1030,38 +1256,61 @@ document.addEventListener("DOMContentLoaded", function () {
         return;
     }
 
-    let previousFocus = null;
+    const searchUrl = searchPanel.dataset.searchUrl || "";
+    let debounceTimer = null;
+    let activeController = null;
+    let resultLinks = [];
+    let activeIndex = -1;
+    let lastCompletedQuery = "";
 
     function openGlobalSearch() {
-        previousFocus = document.activeElement;
-
         searchOverlay.classList.add("is-open");
         searchOverlay.setAttribute("aria-hidden", "false");
         searchPanel.setAttribute("aria-hidden", "false");
-
         document.body.style.overflow = "hidden";
 
         window.setTimeout(function () {
             searchInput.focus();
+            searchInput.select();
         }, 50);
     }
 
     function closeGlobalSearch() {
+        if (debounceTimer) {
+            window.clearTimeout(debounceTimer);
+            debounceTimer = null;
+        }
+        if (activeController) {
+            activeController.abort();
+            activeController = null;
+        }
+
         searchOverlay.classList.remove("is-open");
         searchOverlay.setAttribute("aria-hidden", "true");
         searchPanel.setAttribute("aria-hidden", "true");
-
         document.body.style.overflow = "";
-
         searchToggle.focus();
-
-        if (previousFocus && previousFocus !== searchToggle) {
-            // Fokus dikembalikan ke tombol pencarian navbar.
-            searchToggle.focus();
-        }
     }
 
-    function renderSearchMessage(title, message) {
+    function setActiveResult(nextIndex) {
+        if (!resultLinks.length) {
+            activeIndex = -1;
+            return;
+        }
+        if (nextIndex < 0) nextIndex = resultLinks.length - 1;
+        if (nextIndex >= resultLinks.length) nextIndex = 0;
+
+        resultLinks.forEach((el, idx) => {
+            el.classList.toggle("is-active", idx === nextIndex);
+        });
+        activeIndex = nextIndex;
+        resultLinks[activeIndex]?.scrollIntoView({ block: "nearest" });
+    }
+
+    function renderSearchMessage(iconName, title, message) {
+        resultLinks = [];
+        activeIndex = -1;
+
         const wrapper = document.createElement("div");
         wrapper.className = "global-search-welcome";
 
@@ -1070,7 +1319,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
         const icon = document.createElement("span");
         icon.className = "material-symbols-rounded";
-        icon.textContent = "info";
+        icon.textContent = iconName;
 
         const heading = document.createElement("h3");
         heading.textContent = title;
@@ -1080,8 +1329,209 @@ document.addEventListener("DOMContentLoaded", function () {
 
         iconBox.appendChild(icon);
         wrapper.append(iconBox, heading, description);
-
         searchResults.replaceChildren(wrapper);
+    }
+
+    function renderWelcome() {
+        lastCompletedQuery = "";
+        renderSearchMessage(
+            "travel_explore",
+            "Cari informasi dengan cepat",
+            "Ketik minimal 2 karakter untuk mencari event, kode bayar, pemesanan, slot reguler, pengguna, petugas, atau menu admin.",
+        );
+    }
+
+    function renderLoading(keyword) {
+        resultLinks = [];
+        activeIndex = -1;
+
+        const wrapper = document.createElement("div");
+        wrapper.className = "global-search-loading";
+
+        const spinner = document.createElement("span");
+        spinner.className = "global-search-spinner";
+        spinner.setAttribute("aria-hidden", "true");
+
+        const text = document.createElement("span");
+        text.textContent = `Mencari "${keyword}"...`;
+
+        wrapper.append(spinner, text);
+        searchResults.replaceChildren(wrapper);
+    }
+
+    function renderResults(payload) {
+        const groups = Array.isArray(payload.groups) ? payload.groups : [];
+        const total = Number(payload.total || 0);
+
+        if (!groups.length || total === 0) {
+            renderSearchMessage(
+                "search_off",
+                "Tidak ada hasil ditemukan",
+                `Tidak ditemukan data yang cocok dengan "${payload.query || searchInput.value.trim()}". Coba kata kunci lain.`,
+            );
+            return;
+        }
+
+        const fragment = document.createDocumentFragment();
+        const links = [];
+
+        groups.forEach((group) => {
+            const items = Array.isArray(group.items) ? group.items : [];
+            if (!items.length) return;
+
+            const section = document.createElement("div");
+            section.className = "global-search-group";
+
+            const header = document.createElement("div");
+            header.className = "global-search-group-header";
+
+            const label = document.createElement("span");
+            label.textContent = group.label || "Hasil";
+
+            const count = document.createElement("small");
+            count.textContent = `${items.length}`;
+
+            header.append(label, count);
+            section.appendChild(header);
+
+            const list = document.createElement("div");
+            list.className = "global-search-group-list";
+
+            items.forEach((item) => {
+                const link = document.createElement("a");
+                link.className = "global-search-item";
+                link.href = item.url || "#";
+
+                const iconWrap = document.createElement("span");
+                iconWrap.className = "global-search-item-icon";
+                iconWrap.setAttribute("aria-hidden", "true");
+
+                const icon = document.createElement("span");
+                icon.className = "material-symbols-rounded";
+                icon.textContent = item.icon || "search";
+                iconWrap.appendChild(icon);
+
+                const body = document.createElement("span");
+                body.className = "global-search-item-body";
+
+                const title = document.createElement("strong");
+                title.textContent = item.title || "-";
+
+                const subtitle = document.createElement("small");
+                subtitle.textContent = item.subtitle || "";
+
+                body.append(title, subtitle);
+                link.append(iconWrap, body);
+
+                if (item.badge) {
+                    const badge = document.createElement("span");
+                    const tone = [
+                        "success",
+                        "warning",
+                        "danger",
+                        "neutral",
+                    ].includes(item.badge_tone)
+                        ? item.badge_tone
+                        : "neutral";
+                    badge.className = `global-search-badge is-${tone}`;
+                    badge.textContent = item.badge;
+                    link.appendChild(badge);
+                }
+
+                const arrow = document.createElement("span");
+                arrow.className =
+                    "material-symbols-rounded global-search-item-arrow";
+                arrow.setAttribute("aria-hidden", "true");
+                arrow.textContent = "chevron_right";
+                link.appendChild(arrow);
+
+                const itemIdx = links.length;
+                link.addEventListener("mouseenter", () => {
+                    setActiveResult(itemIdx);
+                });
+
+                links.push(link);
+                list.appendChild(link);
+            });
+
+            section.appendChild(list);
+            fragment.appendChild(section);
+        });
+
+        resultLinks = links;
+        activeIndex = -1;
+        searchResults.replaceChildren(fragment);
+
+        if (resultLinks.length > 0) {
+            setActiveResult(0);
+        }
+    }
+
+    async function runSearch(keyword) {
+        if (!searchUrl) {
+            renderSearchMessage(
+                "error",
+                "Endpoint pencarian tidak tersedia",
+                "Konfigurasi URL pencarian admin tidak ditemukan.",
+            );
+            return;
+        }
+
+        if (activeController) {
+            activeController.abort();
+        }
+        activeController = new AbortController();
+        searchResults.setAttribute("aria-busy", "true");
+        renderLoading(keyword);
+
+        try {
+            const url = new URL(searchUrl, window.location.origin);
+            url.searchParams.set("q", keyword);
+
+            const response = await fetch(url.toString(), {
+                method: "GET",
+                credentials: "same-origin",
+                signal: activeController.signal,
+                headers: {
+                    Accept: "application/json",
+                    "X-Requested-With": "XMLHttpRequest",
+                },
+            });
+
+            const contentType = (
+                response.headers.get("content-type") || ""
+            ).toLowerCase();
+
+            if (
+                response.redirected ||
+                response.status === 401 ||
+                response.status === 403 ||
+                contentType.includes("text/html")
+            ) {
+                throw new Error(
+                    "Sesi admin sudah berakhir. Silakan login kembali.",
+                );
+            }
+
+            if (!response.ok) {
+                throw new Error(
+                    `Pencarian gagal dimuat (HTTP ${response.status}).`,
+                );
+            }
+
+            const payload = await response.json();
+            lastCompletedQuery = keyword;
+            renderResults(payload);
+        } catch (error) {
+            if (error?.name === "AbortError") return;
+            renderSearchMessage(
+                "error_outline",
+                "Gagal memuat hasil pencarian",
+                error?.message || "Terjadi kesalahan saat menghubungi server.",
+            );
+        } finally {
+            searchResults.setAttribute("aria-busy", "false");
+        }
     }
 
     function updateClearButton() {
@@ -1089,7 +1539,6 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     searchToggle.addEventListener("click", openGlobalSearch);
-
     searchClose.addEventListener("click", closeGlobalSearch);
 
     searchOverlay.addEventListener("click", function (event) {
@@ -1099,52 +1548,61 @@ document.addEventListener("DOMContentLoaded", function () {
     });
 
     searchClear.addEventListener("click", function () {
+        if (debounceTimer) window.clearTimeout(debounceTimer);
+        if (activeController) activeController.abort();
         searchInput.value = "";
         updateClearButton();
-
-        renderSearchMessage(
-            "Cari informasi dengan cepat",
-            "Masukkan nama event, kode pemesanan, atau informasi tiket yang ingin kamu temukan.",
-        );
-
+        renderWelcome();
         searchInput.focus();
     });
 
     searchInput.addEventListener("input", function () {
         updateClearButton();
+        if (debounceTimer) window.clearTimeout(debounceTimer);
 
         const keyword = searchInput.value.trim();
 
         if (keyword.length === 0) {
+            if (activeController) activeController.abort();
+            renderWelcome();
+            return;
+        }
+
+        if (keyword.length < 2) {
+            if (activeController) activeController.abort();
             renderSearchMessage(
-                "Cari informasi dengan cepat",
-                "Masukkan nama event, kode pemesanan, atau informasi tiket yang ingin kamu temukan.",
+                "keyboard",
+                "Ketik minimal 2 karakter",
+                "Masukkan minimal 2 karakter agar pencarian data lebih akurat.",
             );
             return;
         }
 
-        renderSearchMessage(
-            "Pencarian siap",
-            'Kata kunci "' +
-                keyword +
-                '" sudah dimasukkan. Pencarian data akan aktif setelah endpoint backend diintegrasikan.',
-        );
+        debounceTimer = window.setTimeout(function () {
+            runSearch(keyword);
+        }, 240);
     });
 
     searchForm.addEventListener("submit", function (event) {
         event.preventDefault();
 
         const keyword = searchInput.value.trim();
-
-        if (!keyword) {
+        if (keyword.length < 2) {
             searchInput.focus();
             return;
         }
 
-        renderSearchMessage(
-            "Backend pencarian belum terhubung",
-            "Antarmuka pencarian sudah siap, tetapi hasil event, pemesanan, dan tiket reguler belum diambil dari Laravel.",
-        );
+        if (
+            keyword === lastCompletedQuery &&
+            activeIndex >= 0 &&
+            resultLinks[activeIndex]
+        ) {
+            window.location.assign(resultLinks[activeIndex].href);
+            return;
+        }
+
+        if (debounceTimer) window.clearTimeout(debounceTimer);
+        runSearch(keyword);
     });
 
     document.addEventListener("keydown", function (event) {
@@ -1158,16 +1616,27 @@ document.addEventListener("DOMContentLoaded", function () {
                 openGlobalSearch();
             } else {
                 searchInput.focus();
+                searchInput.select();
             }
-
             return;
         }
 
-        if (
-            event.key === "Escape" &&
-            searchOverlay.classList.contains("is-open")
-        ) {
+        if (!searchOverlay.classList.contains("is-open")) return;
+
+        if (event.key === "Escape") {
             closeGlobalSearch();
+            return;
+        }
+
+        if (event.key === "ArrowDown" && resultLinks.length > 0) {
+            event.preventDefault();
+            setActiveResult(activeIndex + 1);
+            return;
+        }
+
+        if (event.key === "ArrowUp" && resultLinks.length > 0) {
+            event.preventDefault();
+            setActiveResult(activeIndex - 1);
         }
     });
 
@@ -1213,14 +1682,23 @@ document.addEventListener("DOMContentLoaded", function () {
     const summaryElement = document.getElementById("notificationSummary");
     const listElement = document.getElementById("notificationList");
     const markAllButton = document.getElementById("notificationMarkAll");
-    if (!wrapper || !toggle || !dropdown || !countElement || !summaryElement || !listElement || !markAllButton) return;
+    if (
+        !wrapper ||
+        !toggle ||
+        !dropdown ||
+        !countElement ||
+        !summaryElement ||
+        !listElement ||
+        !markAllButton
+    )
+        return;
 
     const csrf = wrapper.dataset.csrf;
     const feedUrl = wrapper.dataset.feedUrl;
     const readUrlTemplate = wrapper.dataset.readUrl;
     const readAllUrl = wrapper.dataset.readAllUrl;
     const seeAllUrl = wrapper.dataset.seeAllUrl;
-    const seeAll = dropdown.querySelector('.notification-see-all');
+    const seeAll = dropdown.querySelector(".notification-see-all");
     if (seeAll) seeAll.href = seeAllUrl;
     let notifications = [];
 
@@ -1229,14 +1707,16 @@ document.addEventListener("DOMContentLoaded", function () {
             method,
             credentials: "same-origin",
             headers: {
-                "Accept": "application/json",
+                Accept: "application/json",
                 "X-Requested-With": "XMLHttpRequest",
-                ...(method !== "GET" ? {"X-CSRF-TOKEN": csrf} : {}),
+                ...(method !== "GET" ? { "X-CSRF-TOKEN": csrf } : {}),
             },
         });
         if (!response.ok) {
             if (response.status === 401 || response.status === 403) {
-                throw new Error("Sesi Admin sudah berakhir. Silakan login kembali.");
+                throw new Error(
+                    "Sesi Admin sudah berakhir. Silakan login kembali.",
+                );
             }
             throw new Error("Tidak dapat mengambil data notifikasi.");
         }
@@ -1265,7 +1745,8 @@ document.addEventListener("DOMContentLoaded", function () {
         }
         notifications.forEach(function (item) {
             const row = document.createElement("div");
-            row.className = "notification-item" + (item.isRead ? "" : " is-unread");
+            row.className =
+                "notification-item" + (item.isRead ? "" : " is-unread");
             row.tabIndex = 0;
             row.setAttribute("role", "link");
             row.setAttribute("aria-label", item.title + ". " + item.message);
@@ -1295,7 +1776,13 @@ document.addEventListener("DOMContentLoaded", function () {
             }
             async function openNotification() {
                 try {
-                    await requestJson(readUrlTemplate.replace("__ID__", encodeURIComponent(item.id)), "POST");
+                    await requestJson(
+                        readUrlTemplate.replace(
+                            "__ID__",
+                            encodeURIComponent(item.id),
+                        ),
+                        "POST",
+                    );
                     window.location.assign(item.url);
                 } catch (error) {
                     summaryElement.textContent = error.message;
@@ -1335,11 +1822,11 @@ document.addEventListener("DOMContentLoaded", function () {
         toggle.setAttribute("aria-expanded", String(!dropdown.hidden));
         if (!dropdown.hidden) refreshNotifications();
     });
-    dropdown.addEventListener("click", event => event.stopPropagation());
-    document.addEventListener("click", event => {
+    dropdown.addEventListener("click", (event) => event.stopPropagation());
+    document.addEventListener("click", (event) => {
         if (!wrapper.contains(event.target)) closeDropdown();
     });
-    document.addEventListener("keydown", event => {
+    document.addEventListener("keydown", (event) => {
         if (event.key === "Escape" && !dropdown.hidden) {
             closeDropdown();
             toggle.focus();
@@ -1362,20 +1849,36 @@ document.addEventListener("DOMContentLoaded", function () {
     }, 30000);
 });
 
-// LAPORAN
-document
-    .querySelectorAll(".report-export-btn[data-export-url]")
-    .forEach((btn) => {
+// LAPORAN — Ekspor Excel & PDF (satu handler terpusat)
+document.addEventListener("DOMContentLoaded", () => {
+    const form = document.querySelector(".report-filter-form");
+    const buttons = [
+        ...document.querySelectorAll(".report-export-btn[data-export-url]"),
+    ];
+    if (!buttons.length) return;
+
+    buttons.forEach((btn) => {
         btn.addEventListener("click", async () => {
-            const url = btn.dataset.exportUrl;
-            if (!url) {
+            const baseUrl = btn.dataset.exportUrl;
+            if (!baseUrl) {
                 alert("Endpoint ekspor belum tersedia.");
                 return;
             }
+            if (form && !form.reportValidity()) return;
 
-            btn.disabled = true;
+            const targetUrl = new URL(baseUrl, window.location.origin);
+            if (form) {
+                for (const [key, value] of new FormData(form).entries()) {
+                    targetUrl.searchParams.set(key, String(value));
+                }
+            }
+
+            buttons.forEach((b) => {
+                b.disabled = true;
+            });
+
             try {
-                const res = await fetch(url, {
+                const res = await fetch(targetUrl.toString(), {
                     credentials: "same-origin",
                     headers: {
                         "X-Requested-With": "XMLHttpRequest",
@@ -1383,33 +1886,56 @@ document
                     },
                 });
 
+                const contentType = (
+                    res.headers.get("content-type") || ""
+                ).toLowerCase();
+
+                if (res.redirected || contentType.includes("text/html")) {
+                    throw new Error(
+                        "Sesi admin sudah berakhir. Silakan login kembali.",
+                    );
+                }
+
                 if (!res.ok) {
                     let message = "Gagal mengekspor laporan.";
                     try {
-                        message = (await res.json()).message || message;
+                        const data = await res.json();
+                        const validationErrors = Object.values(
+                            data.errors || {},
+                        )
+                            .flat()
+                            .join(" ");
+                        message = validationErrors || data.message || message;
                     } catch {}
                     throw new Error(message);
                 }
 
                 const blob = await res.blob();
+                const disposition = res.headers.get("Content-Disposition") || "";
                 const match = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(
-                    res.headers.get("Content-Disposition") || "",
+                    disposition,
                 );
                 const ext = btn.classList.contains("pdf") ? "pdf" : "xlsx";
+                const filename = match
+                    ? decodeURIComponent(match[1].replace(/^"|"$/g, "").trim())
+                    : `laporan.${ext}`;
+
+                const objectUrl = URL.createObjectURL(blob);
                 const link = Object.assign(document.createElement("a"), {
-                    href: URL.createObjectURL(blob),
-                    download: match
-                        ? decodeURIComponent(match[1])
-                        : `laporan.${ext}`,
+                    href: objectUrl,
+                    download: filename,
                 });
                 document.body.append(link);
                 link.click();
                 link.remove();
-                setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+                setTimeout(() => URL.revokeObjectURL(objectUrl), 10000);
             } catch (err) {
-                alert(err.message);
+                alert(err.message || "Gagal mengekspor laporan.");
             } finally {
-                btn.disabled = false;
+                buttons.forEach((b) => {
+                    b.disabled = false;
+                });
             }
         });
     });
+});

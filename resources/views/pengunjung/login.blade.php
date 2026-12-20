@@ -22,7 +22,7 @@
 
     <!-- ILUSTRASI GOR -->
     <img
-        src="{{ asset('storage/images/Vector-Gor.png') }}"
+        src="{{ asset('images/Vector-Gor.png') }}"
         alt="Ilustrasi GOR Seni Majapahit"
         class="visitor-login-illustration"
         loading="eager"

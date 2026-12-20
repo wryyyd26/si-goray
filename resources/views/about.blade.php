@@ -40,7 +40,7 @@
             <div class="majatix-about-hero-visual">
                 <div class="majatix-about-photo-frame majatix-about-photo-frame-hero">
                     <img
-                        src="{{ asset('storage/images/kegiatan.jpg') }}"
+                        src="{{ asset('images/kegiatan.jpg') }}"
                         alt="Kegiatan olahraga, seni, dan budaya bersama MAJA-TIX"
                         width="720"
                         height="560"
@@ -66,7 +66,7 @@
             <div class="majatix-about-intro-visual">
                 <div class="majatix-about-photo-frame majatix-about-photo-frame-intro">
                     <img
-                        src="{{ asset('storage/images/platform.jpg') }}"
+                        src="{{ asset('images/platform.jpg') }}"
                         alt="Platform digital MAJA-TIX"
                         width="720"
                         height="560"

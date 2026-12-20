@@ -22,7 +22,7 @@
                 <h1>Semua Notifikasi</h1>
                 <p>
                     Aktivitas booking, pembayaran, dan pesan
-                    pengunjung SI-GORAY.
+                    pengunjung MAJA-TIX.
                 </p>
             </div>
         </div>
@@ -77,7 +77,7 @@
 
             <div>
                 <h3>Aktivitas Terbaru</h3>
-                <p>Informasi aktivitas pada sistem SI-GORAY.</p>
+                <p>Informasi aktivitas pada sistem MAJA-TIX.</p>
             </div>
 
             <span class="notification-page-total">

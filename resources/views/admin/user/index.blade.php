@@ -16,7 +16,7 @@
             <h1>Kelola User</h1>
             <p>
                 Pantau data pengguna yang telah terdaftar
-                pada sistem SI-GORAY.
+                pada sistem MAJA-TIX.
             </p>
         </div>
 
@@ -250,7 +250,7 @@
                                 <p>
                                     {{ !empty($search)
                                     ? 'Tidak ditemukan pengguna yang sesuai dengan kata kunci pencarian Anda.'
-                                    : 'Belum ada pengguna yang terdaftar pada sistem SI-GORAY.'
+                                    : 'Belum ada pengguna yang terdaftar pada sistem MAJA-TIX.'
                                 }}
                                 </p>
 

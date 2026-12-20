@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Services\RegularSlotAutoGeneratorService;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\DB;
@@ -21,6 +22,9 @@ class AdminDashboardController extends Controller
             ->where('created_at', '>=', $monthStart)
             ->where('created_at', '<', $nextMonthStart)
             ->count();
+
+        // Pastikan bulan berjalan sudah memiliki sesi reguler aktif jika masih kosong.
+        app(RegularSlotAutoGeneratorService::class)->ensureCurrentMonthIfEmpty();
 
         // Enam sesi (atau jumlah sesi sebenarnya) dijumlahkan, bukan diasumsikan 200/hari.
         $regularToday = DB::table('regular_slots')

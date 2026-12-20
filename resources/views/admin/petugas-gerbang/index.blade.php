@@ -168,10 +168,16 @@
                             </tr>
                         @endforeach
 
-                        <tr id="officerEmptyState" style="{{ $totalPetugas > 0 ? 'display: none;' : '' }}">
-                            <td colspan="6" class="officer-empty-state">
-                                <span class="material-symbols-rounded">search_off</span>
-                                <p>Petugas tidak ditemukan.</p>
+                        <tr id="officerEmptyState" class="officer-empty-row"
+                            style="{{ $totalPetugas > 0 ? 'display: none;' : '' }}">
+                            <td colspan="6" class="officer-empty">
+                                <div class="officer-empty-state">
+                                    <div class="officer-empty-icon" aria-hidden="true">
+                                        <span class="material-symbols-rounded">search_off</span>
+                                    </div>
+                                    <h3>Petugas tidak ditemukan</h3>
+                                    <p>Belum ada data petugas atau tidak ada yang cocok dengan pencarian dan filter saat ini.</p>
+                                </div>
                             </td>
                         </tr>
                     </tbody>

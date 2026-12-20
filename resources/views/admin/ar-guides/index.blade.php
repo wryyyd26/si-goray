@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Kelola Panduan AR - SI-GORAY</title>
+    <title>Kelola Panduan AR - MAJA-TIX</title>
 
     <style>
         * {
@@ -155,7 +155,7 @@
             <div>
                 <h1>Kelola Panduan AR</h1>
                 <p class="subtitle">
-                    Kelola panduan Augmented Reality SI-GORAY.
+                    Kelola panduan Augmented Reality MAJA-TIX.
                 </p>
             </div>
 

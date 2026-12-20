@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Services\RegularSlotAutoGeneratorService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -28,6 +29,11 @@ class RegularSlotCalendarController extends Controller
 
         $lastDate = $firstDate->endOfMonth();
         $today = CarbonImmutable::today()->toDateString();
+
+        // Otomatis buat 6 sesi reguler bulan berjalan jika bulan ini masih kosong.
+        if ($firstDate->format('Y-m') === CarbonImmutable::today()->format('Y-m')) {
+            app(RegularSlotAutoGeneratorService::class)->ensureCurrentMonthIfEmpty();
+        }
 
         $startDate = max(
             $firstDate->toDateString(),

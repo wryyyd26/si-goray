@@ -43,7 +43,7 @@
                 <span class="material-symbols-rounded">mail</span>
                 <div>
                     <h3>Informasi Pesan</h3>
-                    <p>Isi pesan yang diterima SI-GORAY.</p>
+                    <p>Isi pesan yang diterima MAJA-TIX.</p>
                 </div>
             </div>
 

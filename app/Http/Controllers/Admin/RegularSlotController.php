@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\TariffReference;
+use App\Services\RegularSlotAutoGeneratorService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -41,6 +42,11 @@ class RegularSlotController extends Controller
         $monthKey = $calendarMonth->format('Y-m');
         $monthStart = $calendarMonth->toDateString();
         $monthEnd = $calendarMonth->endOfMonth()->toDateString();
+
+        // Otomatis buat 6 sesi reguler bulan berjalan jika bulan ini masih kosong.
+        if ($monthKey === now()->format('Y-m')) {
+            app(RegularSlotAutoGeneratorService::class)->ensureCurrentMonthIfEmpty();
+        }
 
         // Ambil slot hanya untuk bulan yang sedang ditampilkan.
         $slots = DB::table('regular_slots')

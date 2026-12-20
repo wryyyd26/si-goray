@@ -6,13 +6,24 @@ use App\Http\Controllers\Controller;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class MonthlyRegularQuotaController extends Controller
 {
+    private const DEFAULT_SESSIONS = [
+        ['08:00:00', '10:00:00'],
+        ['10:00:00', '12:00:00'],
+        ['12:00:00', '14:00:00'],
+        ['14:00:00', '16:00:00'],
+        ['16:00:00', '18:00:00'],
+        ['18:00:00', '20:00:00'],
+    ];
+
     /**
      * Menerapkan satu nilai kuota yang sama ke setiap slot reguler aktif
-     * pada bulan yang dipilih.
+     * pada bulan yang dipilih. Jika tanggal yang masih berlaku belum memiliki
+     * slot reguler, sistem otomatis membuatkan 6 sesi standar (08:00–20:00).
      *
      * Tanggal lampau dan tanggal yang memiliki event aktif tidak diubah.
      * Slot yang sudah memiliki tiket terpakai tidak boleh diturunkan
@@ -93,6 +104,8 @@ class MonthlyRegularQuotaController extends Controller
 
         try {
             $result = DB::transaction(function () use (
+                $effectiveStart,
+                $monthEnd,
                 $startDate,
                 $endDate,
                 $quotaPerSession
@@ -107,40 +120,43 @@ class MonthlyRegularQuotaController extends Controller
                     ->map(fn ($date) => substr((string) $date, 0, 10))
                     ->values()
                     ->all();
+                $eventDateSet = array_flip($eventDates);
 
-                // Ambil seluruh slot reguler aktif yang sudah tersedia.
-                // Slot nonaktif tetap nonaktif dan tidak ikut diubah.
-                $query = DB::table('regular_slots')
+                // Ambil seluruh slot yang sudah ada pada tanggal non-event
+                // agar slot nonaktif tetap terjaga dan tanggal kosong dapat dibuatkan sesi.
+                $allQuery = DB::table('regular_slots')
                     ->whereBetween('tanggal', [$startDate, $endDate])
-                    ->where(function ($statusQuery) {
-                        $statusQuery->where('status', 'active')
-                            ->orWhereNull('status');
-                    })
                     ->orderBy('tanggal')
                     ->orderBy('jam_mulai')
                     ->lockForUpdate();
 
                 if (!empty($eventDates)) {
-                    $query->whereNotIn('tanggal', $eventDates);
+                    $allQuery->whereNotIn('tanggal', $eventDates);
                 }
 
-                $slots = $query->get([
+                $existingSlots = $allQuery->get([
                     'id',
                     'tanggal',
                     'jam_mulai',
                     'jam_selesai',
                     'kuota_terpakai',
+                    'status',
                 ]);
 
-                if ($slots->isEmpty()) {
-                    throw ValidationException::withMessages([
-                        'quota_per_session' => 'Belum ada sesi reguler aktif pada tanggal yang masih berlaku. Pastikan slot reguler bulan ini sudah tersedia.',
-                    ]);
-                }
+                $existingDateSet = $existingSlots
+                    ->pluck('tanggal')
+                    ->map(fn ($date) => substr((string) $date, 0, 10))
+                    ->unique()
+                    ->flip()
+                    ->all();
 
-                // Batalkan seluruh proses jika satu saja sesi telah memakai
+                $activeSlots = $existingSlots->filter(
+                    fn ($slot) => $slot->status === null || $slot->status === 'active'
+                )->values();
+
+                // Batalkan seluruh proses jika satu saja sesi aktif telah memakai
                 // tiket melebihi kuota baru yang dimasukkan admin.
-                $overCapacitySlot = $slots->first(
+                $overCapacitySlot = $activeSlots->first(
                     fn ($slot) => (int) $slot->kuota_terpakai > $quotaPerSession
                 );
 
@@ -163,20 +179,65 @@ class MonthlyRegularQuotaController extends Controller
                     ]);
                 }
 
-                // Satu nilai yang sama diterapkan ke setiap slot aktif.
-                DB::table('regular_slots')
-                    ->whereIn('id', $slots->pluck('id')->all())
-                    ->update([
-                        'kapasitas' => $quotaPerSession,
+                // Siapkan 6 sesi standar (08:00–20:00) untuk tanggal valid yang belum punya slot.
+                $newRows = [];
+                $createdDates = [];
+
+                for ($date = $effectiveStart; $date->lte($monthEnd); $date = $date->addDay()) {
+                    $dateString = $date->toDateString();
+
+                    if (isset($eventDateSet[$dateString]) || isset($existingDateSet[$dateString])) {
+                        continue;
+                    }
+
+                    $createdDates[$dateString] = true;
+
+                    foreach (self::DEFAULT_SESSIONS as [$startTime, $endTime]) {
+                        $newRows[] = [
+                            'id' => (string) Str::uuid(),
+                            'tanggal' => $dateString,
+                            'jam_mulai' => $startTime,
+                            'jam_selesai' => $endTime,
+                            'kapasitas' => $quotaPerSession,
+                            'kuota_terpakai' => 0,
+                            'status' => 'active',
+                        ];
+                    }
+                }
+
+                if ($activeSlots->isEmpty() && empty($newRows)) {
+                    throw ValidationException::withMessages([
+                        'quota_per_session' => 'Tidak ada tanggal reguler yang dapat diperbarui pada bulan ini (semua tanggal yang masih berlaku sudah terisi event aktif atau seluruh sesinya nonaktif).',
                     ]);
+                }
+
+                if ($activeSlots->isNotEmpty()) {
+                    DB::table('regular_slots')
+                        ->whereIn('id', $activeSlots->pluck('id')->all())
+                        ->update([
+                            'kapasitas' => $quotaPerSession,
+                        ]);
+                }
+
+                if (!empty($newRows)) {
+                    foreach (array_chunk($newRows, 100) as $chunk) {
+                        DB::table('regular_slots')->insert($chunk);
+                    }
+                }
+
+                $updatedDateSet = $activeSlots
+                    ->pluck('tanggal')
+                    ->map(fn ($date) => substr((string) $date, 0, 10))
+                    ->unique()
+                    ->flip()
+                    ->all();
+
+                $affectedDates = count($updatedDateSet + $createdDates);
 
                 return [
-                    'updated_sessions' => $slots->count(),
-                    'updated_dates' => $slots
-                        ->pluck('tanggal')
-                        ->map(fn ($date) => substr((string) $date, 0, 10))
-                        ->unique()
-                        ->count(),
+                    'updated_sessions' => $activeSlots->count(),
+                    'created_sessions' => count($newRows),
+                    'affected_dates' => $affectedDates,
                 ];
             }, 3);
         } finally {
@@ -188,12 +249,29 @@ class MonthlyRegularQuotaController extends Controller
             }
         }
 
-        $message = sprintf(
-            'Kuota %s tiket per sesi berhasil diterapkan pada %s sesi di %s tanggal. Tanggal lampau dan tanggal dengan event aktif tidak diubah.',
-            number_format($quotaPerSession, 0, ',', '.'),
-            number_format($result['updated_sessions'], 0, ',', '.'),
-            number_format($result['updated_dates'], 0, ',', '.')
-        );
+        if ($result['created_sessions'] > 0 && $result['updated_sessions'] === 0) {
+            $message = sprintf(
+                'Berhasil membuat %s sesi reguler aktif (08:00–20:00) pada %s tanggal dengan kuota %s tiket per sesi. Tanggal lampau dan tanggal event aktif dilewati.',
+                number_format($result['created_sessions'], 0, ',', '.'),
+                number_format($result['affected_dates'], 0, ',', '.'),
+                number_format($quotaPerSession, 0, ',', '.')
+            );
+        } elseif ($result['created_sessions'] > 0) {
+            $message = sprintf(
+                'Kuota %s tiket per sesi diterapkan: %s sesi diperbarui dan %s sesi baru dibuat di %s tanggal. Tanggal lampau dan tanggal dengan event aktif tidak diubah.',
+                number_format($quotaPerSession, 0, ',', '.'),
+                number_format($result['updated_sessions'], 0, ',', '.'),
+                number_format($result['created_sessions'], 0, ',', '.'),
+                number_format($result['affected_dates'], 0, ',', '.')
+            );
+        } else {
+            $message = sprintf(
+                'Kuota %s tiket per sesi berhasil diterapkan pada %s sesi di %s tanggal. Tanggal lampau dan tanggal dengan event aktif tidak diubah.',
+                number_format($quotaPerSession, 0, ',', '.'),
+                number_format($result['updated_sessions'], 0, ',', '.'),
+                number_format($result['affected_dates'], 0, ',', '.')
+            );
+        }
 
         return redirect()
             ->route('admin.reguler.index', ['month' => $month])
