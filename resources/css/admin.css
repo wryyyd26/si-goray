@@ -3131,6 +3131,110 @@ html.dark .regular-calendar-cell-status.status-event,
     border-color: rgba(244, 196, 48, 0.28);
     color: var(--gold, #f4c430);
 }
+.regular-calendar-day.status-event {
+    border-color: rgba(245, 158, 11, 0.34);
+    background: linear-gradient(
+        180deg,
+        rgba(245, 158, 11, 0.06) 0%,
+        var(--card-bg) 55%
+    );
+}
+.regular-calendar-day.status-event:hover {
+    border-color: #d97706;
+    background: rgba(245, 158, 11, 0.09);
+}
+.regular-calendar-day.status-event .regular-calendar-day-top {
+    margin-bottom: 2px;
+}
+.regular-calendar-event-body {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+.regular-calendar-event-title {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    word-break: break-word;
+    color: var(--text);
+    font-size: 11.5px;
+    font-weight: 700;
+    line-height: 1.35;
+}
+.regular-calendar-event-meta {
+    color: var(--text-secondary);
+    font-size: 10px;
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-variant-numeric: tabular-nums;
+}
+.regular-calendar-event-cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    width: 100%;
+    margin-top: auto;
+    padding: 5px 8px;
+    border-radius: 7px;
+    border: 1px solid rgba(245, 158, 11, 0.3);
+    background: rgba(245, 158, 11, 0.12);
+    color: #b45309;
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    transition:
+        background 0.18s ease,
+        border-color 0.18s ease,
+        color 0.18s ease;
+}
+.regular-calendar-event-cta .material-symbols-rounded {
+    font-size: 14px;
+    line-height: 1;
+    flex-shrink: 0;
+}
+.regular-calendar-day.status-event:hover .regular-calendar-event-cta {
+    background: rgba(245, 158, 11, 0.22);
+    border-color: rgba(217, 119, 6, 0.5);
+}
+body.dark .regular-calendar-day.status-event,
+html.dark .regular-calendar-day.status-event,
+[data-theme="dark"] .regular-calendar-day.status-event {
+    border-color: rgba(251, 191, 36, 0.28);
+    background: linear-gradient(
+        180deg,
+        rgba(251, 191, 36, 0.08) 0%,
+        var(--card-bg) 55%
+    );
+}
+body.dark .regular-calendar-day.status-event:hover,
+html.dark .regular-calendar-day.status-event:hover,
+[data-theme="dark"] .regular-calendar-day.status-event:hover {
+    border-color: rgba(251, 191, 36, 0.55);
+    background: rgba(251, 191, 36, 0.1);
+}
+body.dark .regular-calendar-event-cta,
+html.dark .regular-calendar-event-cta,
+[data-theme="dark"] .regular-calendar-event-cta {
+    border-color: rgba(251, 191, 36, 0.28);
+    background: rgba(251, 191, 36, 0.12);
+    color: #fbbf24;
+}
+body.dark .regular-calendar-day.status-event:hover .regular-calendar-event-cta,
+html.dark .regular-calendar-day.status-event:hover .regular-calendar-event-cta,
+[data-theme="dark"]
+    .regular-calendar-day.status-event:hover
+    .regular-calendar-event-cta {
+    background: rgba(251, 191, 36, 0.2);
+    border-color: rgba(251, 191, 36, 0.45);
+}
+
 .regular-calendar-unconfigured {
     display: flex;
     flex: 1;
@@ -8292,7 +8396,7 @@ body.dark .event-form-body input[type="number"] {
 
 .booking-page .booking-table {
     width: 100%;
-    min-width: 1150px;
+    min-width: 920px;
     border-collapse: separate;
     border-spacing: 0;
     table-layout: auto;
@@ -8358,7 +8462,7 @@ body.dark .event-form-body input[type="number"] {
 
 /* =====================================================
    COLUMN WIDTH
-   Sesuai 9 kolom pada Blade Pemesanan
+   Sesuai 8 kolom pada Blade Pemesanan
 ===================================================== */
 
 /* Nomor Urut */
@@ -8379,62 +8483,84 @@ body.dark .event-form-body input[type="number"] {
 /* ID Booking */
 
 .booking-table :is(th, td):nth-child(2) {
-    min-width: 145px;
+    min-width: 112px;
 }
 
 /* Pemesan */
 
 .booking-table :is(th, td):nth-child(3) {
-    min-width: 190px;
+    min-width: 185px;
 }
 
-/* Jenis */
+/* Jadwal Kunjungan (Jenis + Judul + Waktu) */
 
 .booking-table :is(th, td):nth-child(4) {
-    min-width: 90px;
+    min-width: 225px;
 }
 
-/* Jadwal Kunjungan */
+/* Pembayaran & Nominal */
 
 .booking-table :is(th, td):nth-child(5) {
-    min-width: 195px;
+    min-width: 132px;
 }
 
-/* Pembayaran & QR */
+/* Status QR */
 
-.booking-table :is(th, td):nth-child(6),
+.booking-table :is(th, td):nth-child(6) {
+    min-width: 112px;
+}
+
+/* Dibuat (WIB) */
+
 .booking-table :is(th, td):nth-child(7) {
-    min-width: 110px;
-}
-
-/* Dibuat */
-
-.booking-table :is(th, td):nth-child(8) {
-    min-width: 100px;
+    min-width: 112px;
 }
 
 /* Aksi */
 
-.booking-table :is(th, td):nth-child(9) {
-    min-width: 100px;
+.booking-table :is(th, td):nth-child(8) {
+    min-width: 96px;
+    text-align: right;
+}
+
+.booking-table td.booking-table-action .booking-action-group {
+    justify-content: flex-end;
 }
 
 /* =====================================================
    BOOKING ID
 ===================================================== */
 
-.booking-page .booking-table .booking-code {
-    display: block;
+.booking-page .booking-table .booking-code,
+.booking-page .booking-code-link {
+    display: inline-block;
     max-width: 155px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: middle;
 
     color: var(--booking-info);
     font-family: "Consolas", "Courier New", monospace;
-    font-size: 11px;
-    font-weight: 600;
-    line-height: 1.65;
+    font-size: 11.5px;
+    font-weight: 700;
+    line-height: 1.5;
+    letter-spacing: 0.2px;
+    text-decoration: none;
 
-    white-space: normal;
-    overflow-wrap: anywhere;
+    white-space: nowrap;
+    transition: color 0.16s ease;
+}
+
+.booking-page a.booking-code-link:hover {
+    color: var(--primary);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.booking-page a.booking-code-link:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+    border-radius: 4px;
 }
 
 /* =====================================================
@@ -8494,15 +8620,15 @@ body.dark .event-form-body input[type="number"] {
    BOOKING BADGE & STATUS
 ===================================================== */
 
-.booking-page .booking-table :is(.booking-badge, .booking-status) {
+.booking-page :is(.booking-table, .booking-detail-card) :is(.booking-badge, .booking-status) {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 5px;
 
     width: fit-content;
-    min-height: 27px;
-    padding: 5px 9px;
+    min-height: 26px;
+    padding: 4px 9px;
 
     border: 1px solid transparent;
     border-radius: 999px;
@@ -8514,7 +8640,7 @@ body.dark .event-form-body input[type="number"] {
     box-sizing: border-box;
 }
 
-.booking-table :is(.booking-badge, .booking-status) .material-symbols-rounded {
+.booking-page :is(.booking-table, .booking-detail-card) :is(.booking-badge, .booking-status) .material-symbols-rounded {
     flex-shrink: 0;
     font-size: 14px;
     line-height: 1;
@@ -8523,79 +8649,98 @@ body.dark .event-form-body input[type="number"] {
 
 /* Tiket Reguler */
 
-.booking-table .booking-badge.regular {
+.booking-page :is(.booking-table, .booking-detail-card) .booking-badge.regular {
     color: var(--booking-info);
     background: rgba(59, 130, 246, 0.1);
-    border-color: rgba(59, 130, 246, 0.2);
+    border-color: rgba(59, 130, 246, 0.22);
 }
 
 /* Tiket Event */
 
-.booking-table .booking-badge.event {
+.booking-page :is(.booking-table, .booking-detail-card) .booking-badge.event {
     color: var(--booking-warning);
     background: rgba(245, 158, 11, 0.12);
-    border-color: rgba(245, 158, 11, 0.2);
+    border-color: rgba(245, 158, 11, 0.24);
 }
 
 /* Berhasil, Gratis, QR Aktif */
 
-.booking-table .booking-status.success {
+.booking-page :is(.booking-table, .booking-detail-card) .booking-status.success {
     color: var(--booking-success);
     background: rgba(22, 163, 74, 0.1);
-    border-color: rgba(22, 163, 74, 0.2);
+    border-color: rgba(22, 163, 74, 0.22);
 }
 
 /* Menunggu */
 
-.booking-table .booking-status.warning {
+.booking-page :is(.booking-table, .booking-detail-card) .booking-status.warning {
     color: var(--booking-warning);
     background: rgba(245, 158, 11, 0.12);
-    border-color: rgba(245, 158, 11, 0.22);
+    border-color: rgba(245, 158, 11, 0.24);
 }
 
 /* Gagal */
 
-.booking-table .booking-status.danger {
+.booking-page :is(.booking-table, .booking-detail-card) .booking-status.danger {
     color: var(--booking-danger);
     background: rgba(215, 25, 32, 0.1);
-    border-color: rgba(215, 25, 32, 0.2);
+    border-color: rgba(215, 25, 32, 0.22);
 }
 
 /* QR Digunakan */
 
-.booking-table .booking-status.info {
+.booking-page :is(.booking-table, .booking-detail-card) .booking-status.info {
     color: var(--booking-info);
     background: rgba(59, 130, 246, 0.1);
-    border-color: rgba(59, 130, 246, 0.2);
+    border-color: rgba(59, 130, 246, 0.22);
 }
 
-/* QR Belum Ada */
+/* QR Belum Ada / Netral */
 
-.booking-table .booking-status.muted {
+.booking-page :is(.booking-table, .booking-detail-card) .booking-status.muted {
     color: var(--text-secondary);
-    background: rgba(148, 163, 184, 0.1);
+    background: rgba(148, 163, 184, 0.12);
     border-color: var(--border);
 }
 
 /* =====================================================
-   JADWAL KUNJUNGAN
+   JADWAL KUNJUNGAN & PEMBAYARAN
 ===================================================== */
 
 .booking-schedule {
     min-width: 0;
-    max-width: 270px;
+    max-width: 280px;
+}
+
+.booking-schedule-head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0 0 4px;
+}
+
+.booking-schedule-head .booking-badge {
+    min-height: 22px;
+    padding: 2px 7px;
+    font-size: 10px;
+}
+
+.booking-schedule-head .booking-badge .material-symbols-rounded {
+    font-size: 13px;
 }
 
 .booking-schedule strong {
-    display: block;
-    margin: 0 0 5px;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    margin: 0;
 
     color: var(--text);
     font-size: 12px;
     font-weight: 650;
-    line-height: 1.55;
-
-    white-space: normal;
+    line-height: 1.45;
     overflow-wrap: anywhere;
 }
 
@@ -8605,9 +8750,25 @@ body.dark .event-form-body input[type="number"] {
     color: var(--text-secondary);
     font-size: 11px;
     font-weight: 400;
-    line-height: 1.6;
+    line-height: 1.5;
 
     overflow-wrap: anywhere;
+}
+
+.booking-payment-cell {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+}
+
+.booking-payment-amount {
+    display: block;
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.3;
+    font-variant-numeric: tabular-nums;
 }
 
 /* =====================================================
@@ -8796,7 +8957,7 @@ body.dark .event-form-body input[type="number"] {
 
 @container booking (max-width: 1100px) {
     .booking-page .booking-table {
-        min-width: 1150px;
+        min-width: 920px;
     }
 
     .booking-page .booking-table :is(th, td) {
@@ -9303,32 +9464,35 @@ RESPONSIVE — TABLET & MOBILE
     gap: 18px;
 }
 
+.booking-page .dashboard-card.booking-detail-card,
 .booking-detail-card {
+    padding: 0;
     overflow: hidden;
 }
 
 .booking-detail-card-header {
-    padding: 16px 18px;
+    padding: 16px 20px;
     border-bottom: 1px solid var(--border);
 }
 
 .booking-detail-card-header h3 {
     display: flex;
     align-items: center;
-    gap: 7px;
+    gap: 8px;
     color: var(--text);
-    font-size: 13px;
+    font-size: 14px;
+    font-weight: 700;
 }
 
 .booking-detail-card-header h3 .material-symbols-rounded {
     color: var(--primary);
-    font-size: 19px;
+    font-size: 20px;
 }
 
 .booking-detail-card-header p {
     margin-top: 4px;
     color: var(--text-secondary);
-    font-size: 10px;
+    font-size: 12px;
 }
 
 .booking-info-grid {
@@ -9428,27 +9592,119 @@ RESPONSIVE — TABLET & MOBILE
 .booking-history-table {
     width: 100%;
     overflow-x: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+}
+
+.booking-history-table::-webkit-scrollbar {
+    height: 6px;
+}
+
+.booking-history-table::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 999px;
 }
 
 .booking-history-table table {
     width: 100%;
-    min-width: 600px;
+    min-width: 580px;
     border-collapse: collapse;
+    table-layout: auto;
 }
 
 .booking-history-table th {
-    padding: 10px 14px;
+    padding: 12px 16px;
     background: var(--bg);
     color: var(--text-secondary);
+    border-bottom: 1px solid var(--border);
     text-align: left;
-    font-size: 9px;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+    white-space: nowrap;
 }
 
 .booking-history-table td {
-    padding: 11px 14px;
-    border-top: 1px solid var(--border);
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
     color: var(--text);
-    font-size: 10px;
+    font-size: 12px;
+    line-height: 1.45;
+    vertical-align: middle;
+}
+
+.booking-history-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.booking-history-table tbody tr {
+    transition: background-color 0.16s ease;
+}
+
+.booking-history-table tbody tr:hover {
+    background: color-mix(in srgb, var(--card-bg) 94%, var(--primary));
+}
+
+.booking-history-code-cell {
+    max-width: 180px;
+}
+
+.booking-history-code {
+    display: block;
+    max-width: 168px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--booking-info);
+    font-family: "Consolas", "Courier New", monospace;
+    font-size: 11.5px;
+    font-weight: 700;
+    text-decoration: none;
+    transition: color 0.16s ease;
+}
+
+a.booking-history-code:hover {
+    color: var(--primary);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.booking-history-method {
+    font-weight: 600;
+    color: var(--text);
+    white-space: nowrap;
+}
+
+.booking-history-amount {
+    font-weight: 750;
+    color: var(--text);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.booking-history-status {
+    white-space: nowrap;
+}
+
+.booking-history-time {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.booking-history-time span {
+    display: block;
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.booking-history-time small {
+    display: block;
+    margin-top: 2px;
+    color: var(--text-secondary);
+    font-size: 10.5px;
+    font-weight: 500;
 }
 
 .booking-free-payment {
@@ -9620,6 +9876,11 @@ RESPONSIVE — TABLET & MOBILE
 .booking-access-icon.success {
     color: var(--green);
     background: rgba(0, 148, 50, 0.09);
+}
+
+.booking-access-icon.danger {
+    color: var(--booking-danger, #d71920);
+    background: rgba(215, 25, 32, 0.1);
 }
 
 .booking-access-icon .material-symbols-rounded {
@@ -10160,7 +10421,7 @@ Mobile: one column
 /* Struktur tabel */
 .payment-table {
     width: 100%;
-    min-width: 1060px;
+    min-width: 900px;
     border-collapse: separate;
     border-spacing: 0;
     color: var(--text);
@@ -10202,9 +10463,9 @@ Mobile: one column
 .payment-table tbody tr:last-child td {
     border-bottom: 0;
 }
-/* Lebar kolom berdasarkan urutan tabel saat ini:
-1 No. | 2 Pembayaran | 3 Registrasi | 4 Pengunjung
-5 Metode | 6 Status | 7 Expired | 8 Gateway Ref. | 9 Aksi
+/* Lebar kolom berdasarkan urutan tabel (8 kolom):
+1 No. | 2 Pembayaran | 3 Booking | 4 Pengunjung
+5 Metode | 6 Status | 7 Waktu (WIB) | 8 Aksi
 */
 .payment-table :is(th, td):nth-child(1) {
     width: 48px;
@@ -10214,24 +10475,25 @@ Mobile: one column
     text-align: center;
 }
 .payment-table :is(th, td):nth-child(2) {
-    min-width: 185px;
+    min-width: 175px;
 }
 .payment-table :is(th, td):nth-child(3) {
-    min-width: 155px;
-}
-.payment-table :is(th, td):nth-child(4),
-.payment-table :is(th, td):nth-child(5) {
-    min-width: 90px;
-}
-.payment-table :is(th, td):nth-child(6),
-.payment-table :is(th, td):nth-child(7) {
-    min-width: 115px;
-}
-.payment-table :is(th, td):nth-child(8) {
     min-width: 165px;
 }
-.payment-table :is(th, td):nth-child(9) {
-    min-width: 100px;
+.payment-table :is(th, td):nth-child(4) {
+    min-width: 160px;
+}
+.payment-table :is(th, td):nth-child(5) {
+    min-width: 115px;
+}
+.payment-table :is(th, td):nth-child(6) {
+    min-width: 112px;
+}
+.payment-table :is(th, td):nth-child(7) {
+    min-width: 128px;
+}
+.payment-table :is(th, td):nth-child(8) {
+    min-width: 96px;
     text-align: right;
 }
 /* Kolom nomor urut */
@@ -10244,58 +10506,119 @@ Mobile: one column
     font-weight: 700;
 }
 /* Kode pembayaran dan nominal — kolom 2 */
+.payment-table .payment-code-link,
 .payment-table tbody td:nth-child(2) > strong,
 .payment-table .payment-code {
-    display: block;
-    max-width: 205px;
+    display: inline-block;
+    max-width: 210px;
     margin-bottom: 4px;
-    color: var(--text-secondary);
+    color: var(--payment-info);
     font-family: "Consolas", "Courier New", monospace;
-    font-size: 11px;
-    font-weight: 600;
-    line-height: 1.6;
+    font-size: 11.5px;
+    font-weight: 700;
+    line-height: 1.5;
+    text-decoration: none;
     overflow-wrap: anywhere;
+    transition: color 0.16s ease;
 }
+.payment-table a.payment-code-link:hover {
+    color: var(--primary);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+.payment-table .payment-nominal-value,
 .payment-table tbody td:nth-child(2) > div {
     color: var(--text);
-    font-size: 15px;
+    font-size: 14px;
     font-weight: 750;
-    line-height: 1.4;
+    line-height: 1.35;
     font-variant-numeric: tabular-nums;
 }
-/* ID registrasi dan referensi gateway — kolom 3 dan 8 */
-.payment-table tbody td:nth-child(3) code,
-.payment-table tbody td:nth-child(8) code,
-.payment-registration,
-.payment-gateway-ref {
-    display: block;
-    max-width: 180px;
-    background: transparent;
-    color: var(--text-secondary);
-    font-family: "Consolas", "Courier New", monospace;
-    font-size: 11px;
-    font-weight: 500;
-    line-height: 1.65;
-    overflow-wrap: anywhere;
+/* Booking & Jenis — kolom 3 */
+.payment-booking-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
 }
-.payment-table tbody td:nth-child(3) code,
-.payment-registration {
+.payment-booking-top {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+.payment-type-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1.4;
+    border: 1px solid transparent;
+    white-space: nowrap;
+}
+.payment-type-pill.regular {
     color: var(--payment-info);
-    font-weight: 600;
+    background: rgba(59, 130, 246, 0.1);
+    border-color: rgba(59, 130, 246, 0.22);
 }
-/* Pengunjung — kolom 4 */
-.payment-table tbody td:nth-child(4) {
+.payment-type-pill.event {
+    color: var(--payment-warning);
+    background: rgba(245, 158, 11, 0.12);
+    border-color: rgba(245, 158, 11, 0.24);
+}
+.payment-registration-link {
+    color: var(--text);
+    font-family: "Consolas", "Courier New", monospace;
+    font-size: 11.5px;
+    font-weight: 650;
+    text-decoration: none;
+    transition: color 0.16s ease;
+}
+.payment-registration-link:hover {
+    color: var(--primary);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+.payment-booking-event {
+    display: -webkit-box;
+    -webkit-line-clamp: 1;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    max-width: 190px;
     color: var(--text-secondary);
+    font-size: 11px;
+    line-height: 1.4;
+}
+.payment-muted-text {
+    color: var(--text-secondary);
+}
+/* Pengunjung (disamarkan) — kolom 4 */
+.payment-visitor-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
 }
 .payment-visitor-name {
     color: var(--text);
-    font-weight: 600;
+    font-size: 12px;
+    font-weight: 650;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+.payment-visitor-meta {
+    color: var(--text-secondary);
+    font-size: 10.5px;
+    font-weight: 500;
+    line-height: 1.35;
 }
 /* Metode — kolom 5 */
 .payment-table tbody td:nth-child(5),
 .payment-method-badge {
     color: var(--text);
-    font-size: 11px;
+    font-size: 11.5px;
     font-weight: 650;
 }
 .payment-method-badge {
@@ -10307,14 +10630,35 @@ Mobile: one column
     color: var(--text-secondary);
     font-size: 16px;
 }
-/* Tanggal expired — kolom 7 */
-.payment-table tbody td:nth-child(7),
-.payment-expired {
-    color: var(--text-secondary);
-    font-size: 11.5px;
+/* Waktu transaksi & batas bayar — kolom 7 */
+.payment-time-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
     font-variant-numeric: tabular-nums;
 }
-/* Tombol detail — kolom 9 */
+.payment-time-main {
+    color: var(--text);
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1.4;
+    white-space: nowrap;
+}
+.payment-time-sub {
+    color: var(--text-secondary);
+    font-size: 10.5px;
+    line-height: 1.35;
+    white-space: nowrap;
+}
+.payment-time-expiry {
+    margin-top: 2px;
+    color: var(--payment-warning);
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 1.35;
+    white-space: nowrap;
+}
+/* Tombol detail — kolom 8 */
 .payment-table .payment-action {
     min-height: 35px;
     padding: 7px 12px;
@@ -10322,12 +10666,39 @@ Mobile: one column
     white-space: nowrap;
 }
 /* Tampilan saat data kosong */
+.payment-table tbody td.payment-empty-cell,
 .payment-table tbody td[colspan] {
-    padding: 40px 20px !important;
-    color: var(--text-secondary);
-    font-size: 13px;
-    font-weight: 500;
+    padding: 44px 20px !important;
+    background: var(--card-bg);
     text-align: center;
+}
+.payment-empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+}
+.payment-empty-state .material-symbols-rounded {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    margin-bottom: 6px;
+    border-radius: 13px;
+    background: rgba(215, 25, 32, 0.1);
+    color: var(--payment-accent);
+    font-size: 25px;
+}
+.payment-empty-state strong {
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 700;
+}
+.payment-empty-state span:last-child {
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 1.5;
 }
 /* =========================================================
 07. PAYMENT STATUS BADGE
@@ -10589,9 +10960,16 @@ a.payment-pagination-btn:hover {
 .payment-related-code {
     color: var(--payment-accent);
     font-family: "Consolas", "Courier New", monospace;
-    font-size: 13px;
-    font-weight: 700;
-    line-height: 1.5;
+    font-size: 14px;
+    font-weight: 750;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+.payment-related-uuid {
+    color: var(--text-secondary);
+    font-family: "Consolas", "Courier New", monospace;
+    font-size: 11px;
+    line-height: 1.4;
     overflow-wrap: anywhere;
 }
 .payment-related-name {
@@ -10599,6 +10977,12 @@ a.payment-pagination-btn:hover {
     font-size: 12px;
     line-height: 1.6;
     overflow-wrap: anywhere;
+}
+.payment-privacy-note {
+    color: var(--text-secondary);
+    font-size: 11px;
+    font-weight: 500;
+    margin-left: 4px;
 }
 .payment-related-meta {
     display: inline-flex;

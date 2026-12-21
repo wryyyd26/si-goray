@@ -119,7 +119,7 @@
                     </span>
 
                     <input type="text" id="search" name="search" value="{{ $filters['search'] }}"
-                        placeholder="ID booking atau email/no. HP...">
+                        placeholder="ID booking, kode bayar, event, atau email/no. HP...">
                 </div>
             </div>
 
@@ -225,7 +225,7 @@
                 </h3>
 
                 <p>
-                    {{ $bookings->count() }} data ditampilkan
+                    {{ number_format($bookings->total(), 0, ',', '.') }} pemesanan ditemukan
                 </p>
             </div>
         </div>
@@ -239,18 +239,22 @@
                         <th class="booking-table-number">No.</th>
                         <th>ID Booking</th>
                         <th>Pemesan</th>
-                        <th>Jenis</th>
                         <th>Jadwal Kunjungan</th>
                         <th>Pembayaran</th>
-                        <th>QR</th>
-                        <th>Dibuat</th>
-                        <th>Aksi</th>
+                        <th>Status QR</th>
+                        <th>Dibuat (WIB)</th>
+                        <th class="booking-table-action">Aksi</th>
                     </tr>
                 </thead>
 
                 <tbody>
 
                     @forelse($bookings as $booking)
+                    @php
+                        $residencyLabel = is_null($booking['is_warga_kota'])
+                            ? 'Belum terverifikasi'
+                            : ($booking['is_warga_kota'] ? 'Warga Kota' : 'Non-Warga');
+                    @endphp
                     <tr>
 
                         {{-- NOMOR URUT --}}
@@ -260,55 +264,57 @@
 
                         {{-- ID --}}
                         <td>
-                            <span class="booking-code">
-                                #{{ $booking['booking_code'] }}
-                            </span>
+                            <a
+                                href="{{ route('admin.booking.show', $booking['booking_code']) }}"
+                                class="booking-code booking-code-link"
+                                title="UUID Booking: {{ $booking['booking_code'] }}">
+                                {{ $booking['booking_short'] }}
+                            </a>
                         </td>
 
-                        {{-- USER --}}
+                        {{-- USER (DISAMARKAN) --}}
                         <td>
                             <div class="booking-user">
                                 <div class="booking-avatar">
-                                    {{ strtoupper(substr($booking['user_name'], 0, 1)) }}
+                                    {{ $booking['user_initial'] }}
                                 </div>
 
                                 <div>
-                                    <strong>
+                                    <strong title="Kontak disamarkan untuk melindungi privasi pengunjung">
                                         {{ $booking['user_name'] }}
                                     </strong>
 
                                     <small>
-                                        {{ $booking['is_warga_kota'] ? 'Warga Kota' : 'Non-Warga' }}
+                                        {{ $residencyLabel }}
                                     </small>
                                 </div>
                             </div>
                         </td>
 
-                        {{-- TYPE --}}
-                        <td>
-                            @if ($booking['type'] === 'regular')
-                            <span class="booking-badge regular">
-                                <span class="material-symbols-rounded">
-                                    calendar_today
-                                </span>
-                                Reguler
-                            </span>
-                            @else
-                            <span class="booking-badge event">
-                                <span class="material-symbols-rounded">
-                                    event
-                                </span>
-                                Event
-                            </span>
-                            @endif
-                        </td>
-
-                        {{-- SCHEDULE --}}
+                        {{-- JENIS & JADWAL KUNJUNGAN --}}
                         <td>
                             <div class="booking-schedule">
-                                <strong>
-                                    {{ $booking['schedule_title'] }}
-                                </strong>
+                                <div class="booking-schedule-head">
+                                    @if ($booking['type'] === 'regular')
+                                    <span class="booking-badge regular">
+                                        <span class="material-symbols-rounded">
+                                            calendar_today
+                                        </span>
+                                        Reguler
+                                    </span>
+                                    @else
+                                    <span class="booking-badge event">
+                                        <span class="material-symbols-rounded">
+                                            event
+                                        </span>
+                                        Event
+                                    </span>
+                                    @endif
+
+                                    <strong title="{{ $booking['schedule_title'] }}">
+                                        {{ $booking['schedule_title'] }}
+                                    </strong>
+                                </div>
 
                                 <span>
                                     {{ $booking['schedule_detail'] }}
@@ -316,39 +322,45 @@
                             </div>
                         </td>
 
-                        {{-- PAYMENT --}}
+                        {{-- PAYMENT + NOMINAL --}}
                         <td>
+                            <div class="booking-payment-cell">
+                                @if ($booking['payment_status'] === 'free')
+                                <span class="booking-status success">
+                                    <span class="material-symbols-rounded">
+                                        check_circle
+                                    </span>
+                                    Gratis
+                                </span>
+                                @elseif($booking['payment_status'] === 'paid')
+                                <span class="booking-status success">
+                                    <span class="material-symbols-rounded">
+                                        check_circle
+                                    </span>
+                                    Sudah Bayar
+                                </span>
+                                @elseif($booking['payment_status'] === 'pending')
+                                <span class="booking-status warning">
+                                    <span class="material-symbols-rounded">
+                                        schedule
+                                    </span>
+                                    Menunggu
+                                </span>
+                                @else
+                                <span class="booking-status danger">
+                                    <span class="material-symbols-rounded">
+                                        error
+                                    </span>
+                                    Gagal
+                                </span>
+                                @endif
 
-                            @if ($booking['payment_status'] === 'free')
-                            <span class="booking-status success">
-                                <span class="material-symbols-rounded">
-                                    check_circle
-                                </span>
-                                Gratis
-                            </span>
-                            @elseif($booking['payment_status'] === 'paid')
-                            <span class="booking-status success">
-                                <span class="material-symbols-rounded">
-                                    check_circle
-                                </span>
-                                Sudah Bayar
-                            </span>
-                            @elseif($booking['payment_status'] === 'pending')
-                            <span class="booking-status warning">
-                                <span class="material-symbols-rounded">
-                                    schedule
-                                </span>
-                                Menunggu
-                            </span>
-                            @else
-                            <span class="booking-status danger">
-                                <span class="material-symbols-rounded">
-                                    error
-                                </span>
-                                Gagal
-                            </span>
-                            @endif
-
+                                @if ($booking['payment_status'] !== 'free' && $booking['amount'] > 0)
+                                <small class="booking-payment-amount">
+                                    Rp {{ number_format($booking['amount'], 0, ',', '.') }}
+                                </small>
+                                @endif
+                            </div>
                         </td>
 
                         {{-- QR --}}
@@ -379,19 +391,21 @@
 
                         </td>
 
-                        {{-- CREATED --}}
+                        {{-- CREATED (WIB) --}}
                         <td>
                             <div class="booking-created">
-                                {{ \Carbon\Carbon::parse($booking['created_at'])->format('d M Y') }}
+                                {{ $booking['created_at_date'] }}
 
+                                @if ($booking['created_at_time'] !== '')
                                 <small>
-                                    {{ \Carbon\Carbon::parse($booking['created_at'])->format('H:i') }}
+                                    {{ $booking['created_at_time'] }}
                                 </small>
+                                @endif
                             </div>
                         </td>
 
                         {{-- ACTION --}}
-                        <td>
+                        <td class="booking-table-action">
                             <div class="booking-action-group">
 
                                 <a href="{{ route('admin.booking.show', $booking['booking_code']) }}"
@@ -404,19 +418,6 @@
                                     Detail
                                 </a>
 
-                                <button
-                                    type="button"
-                                    class="booking-action-delete"
-                                    disabled
-                                    title="Penghapusan booking belum diaktifkan">
-
-                                    <span class="material-symbols-rounded">
-                                        delete
-                                    </span>
-
-                                    Hapus
-                                </button>
-
                             </div>
                         </td>
 
@@ -425,7 +426,7 @@
                     @empty
 
                     <tr>
-                        <td colspan="9" class="booking-empty">
+                        <td colspan="8" class="booking-empty">
                             <span class="material-symbols-rounded">
                                 search_off
                             </span>

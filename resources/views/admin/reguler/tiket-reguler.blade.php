@@ -21,7 +21,17 @@
             ])
             ->orderBy('es.tanggal')
             ->orderBy('es.jam_mulai')
-            ->get(['es.tanggal', 'es.event_id', 'es.jam_mulai', 'es.jam_selesai', 'e.nama_event', 'e.status'])
+            ->get([
+                'es.tanggal',
+                'es.event_id',
+                'es.jam_mulai',
+                'es.jam_selesai',
+                'es.kapasitas as kuota',
+                'es.kuota_terpakai as terjual',
+                'e.nama_event',
+                'e.deskripsi',
+                'e.status',
+            ])
             ->groupBy(fn($item) => substr((string) $item->tanggal, 0, 10));
 
     @endphp
@@ -270,16 +280,32 @@
                                     </div>
 
                                     @if ($cellHasEvent)
-                                        <span class="regular-calendar-cell-status status-available">EVENT</span>
-                                        <div class="regular-calendar-day-metrics">
-                                            <strong>{{ data_get($cellEvents->first(), 'nama_event', 'Event') }}</strong>
+                                        @php
+                                            $firstEvent = $cellEvents->first();
+                                            $firstEventTitle = (string) data_get($firstEvent, 'nama_event', 'Event');
+                                            $firstEventStart = substr((string) data_get($firstEvent, 'jam_mulai', ''), 0, 5);
+                                            $firstEventEnd = substr((string) data_get($firstEvent, 'jam_selesai', ''), 0, 5);
+                                            $firstEventTime = ($firstEventStart !== '' && $firstEventEnd !== '')
+                                                ? "{$firstEventStart}–{$firstEventEnd} WIB"
+                                                : null;
+                                        @endphp
+                                        <div class="regular-calendar-event-body">
+                                            <strong class="regular-calendar-event-title" title="{{ $firstEventTitle }}">
+                                                {{ $firstEventTitle }}
+                                            </strong>
                                             @if ($cellEvents->count() > 1)
-                                                <span>+{{ $cellEvents->count() - 1 }} jadwal event</span>
+                                                <span class="regular-calendar-event-meta">
+                                                    +{{ $cellEvents->count() - 1 }} jadwal event lainnya
+                                                </span>
+                                            @elseif ($firstEventTime)
+                                                <span class="regular-calendar-event-meta">
+                                                    {{ $firstEventTime }}
+                                                </span>
                                             @endif
                                         </div>
-                                        <span class="regular-calendar-unconfigured">
-                                            <span class="material-symbols-rounded">visibility</span>
-                                            Lihat Event
+                                        <span class="regular-calendar-event-cta">
+                                            <span class="material-symbols-rounded" aria-hidden="true">visibility</span>
+                                            <span>Lihat Event</span>
                                         </span>
                                     @elseif ($cellSlots->isNotEmpty())
                                         <span class="regular-calendar-cell-status status-{{ $cellStatusClass }}">
@@ -626,7 +652,7 @@
                     metric('schedule', 'Waktu pelaksanaan', start && end ? start + ' – ' + end + ' WIB' :
                         'Belum tersedia');
                     const tariff = event.tariff ?? event.tarif;
-                    metric('payments', 'Tarif event', numeric(tariff) ? (Number(tariff) === 0 ? 'Gratis' :
+                    metric('payments', 'Tarif event (Non-Warga)', numeric(tariff) ? (Number(tariff) === 0 ? 'Gratis' :
                         'Rp ' + numberFormat.format(Number(tariff))) : 'Belum tersedia');
                     metric('confirmation_number', 'Kuota event', count(event.kuota ?? event.quota));
                     metric('sell', 'Tiket terjual', count(event.terjual ?? event.sold));

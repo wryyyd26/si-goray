@@ -66,9 +66,21 @@ class RegularSlotController extends Controller
                 ];
             });
 
-        // Ambil semua jadwal event aktif. Satu tanggal event menutup
-        // penjualan reguler untuk seluruh tanggal tersebut.
-        $eventSchedules = DB::table('event_schedules as es')
+        $activeRegularTariff = TariffReference::query()
+            ->where('jenis_pengunjung', 'UMUM')
+            ->whereNull('event_id')
+            ->where('aktif', true)
+            ->whereDate('berlaku_mulai', '<=', today())
+            ->orderByDesc('berlaku_mulai')
+            ->first();
+
+        $nonWargaPrice = $activeRegularTariff
+            ? (int) $activeRegularTariff->nominal
+            : null;
+
+        // Ambil semua jadwal event aktif beserta kuota, terjual, deskripsi, dan tarif Non-Warga (UMUM).
+        // Satu tanggal event menutup penjualan reguler untuk seluruh tanggal tersebut.
+        $rawEventSchedules = DB::table('event_schedules as es')
             ->join('events as e', 'e.id', '=', 'es.event_id')
             ->where('e.status', 'AKTIF')
             ->whereBetween('es.tanggal', [$monthStart, $monthEnd])
@@ -79,9 +91,46 @@ class RegularSlotController extends Controller
                 'es.event_id',
                 'es.jam_mulai',
                 'es.jam_selesai',
+                'es.kapasitas',
+                'es.kuota_terpakai',
                 'e.nama_event',
-            ])
-            ->groupBy(fn($event) => substr((string) $event->tanggal, 0, 10));
+                'e.deskripsi',
+                'e.status',
+            ]);
+
+        $eventIds = $rawEventSchedules->pluck('event_id')->unique()->values();
+        $eventTariffsByEvent = $eventIds->isNotEmpty()
+            ? TariffReference::query()
+                ->whereIn('event_id', $eventIds)
+                ->where('jenis_pengunjung', 'UMUM')
+                ->where('aktif', true)
+                ->whereDate('berlaku_mulai', '<=', today())
+                ->orderByDesc('berlaku_mulai')
+                ->get()
+                ->groupBy('event_id')
+            : collect();
+
+        $eventSchedules = $rawEventSchedules
+            ->map(function ($event) use ($eventTariffsByEvent, $activeRegularTariff) {
+                $eventTariff = $eventTariffsByEvent->get($event->event_id)?->first()
+                    ?? $activeRegularTariff;
+
+                return [
+                    'tanggal' => substr((string) $event->tanggal, 0, 10),
+                    'event_id' => (string) $event->event_id,
+                    'jam_mulai' => (string) $event->jam_mulai,
+                    'jam_selesai' => (string) $event->jam_selesai,
+                    'nama_event' => (string) $event->nama_event,
+                    'deskripsi' => $event->deskripsi,
+                    'status' => (string) $event->status,
+                    'kuota' => (int) $event->kapasitas,
+                    'quota' => (int) $event->kapasitas,
+                    'terjual' => (int) $event->kuota_terpakai,
+                    'sold' => (int) $event->kuota_terpakai,
+                    'tariff' => $eventTariff !== null ? (float) $eventTariff->nominal : null,
+                ];
+            })
+            ->groupBy('tanggal');
 
         $eventDays = $eventSchedules->keys()->flip();
 
@@ -153,18 +202,6 @@ class RegularSlotController extends Controller
         $previousMonth = $calendarMonth->subMonth()->format('Y-m');
         $nextMonth = $calendarMonth->addMonth()->format('Y-m');
         $calendarMonthLabel = $calendarMonth->locale('id')->translatedFormat('F Y');
-
-        $activeRegularTariff = TariffReference::query()
-            ->where('jenis_pengunjung', 'UMUM')
-            ->whereNull('event_id')
-            ->where('aktif', true)
-            ->whereDate('berlaku_mulai', '<=', today())
-            ->orderByDesc('berlaku_mulai')
-            ->first();
-
-        $nonWargaPrice = $activeRegularTariff
-            ? (int) $activeRegularTariff->nominal
-            : null;
 
         return view('admin.reguler.tiket-reguler', [
             'slots' => $slots,

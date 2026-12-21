@@ -50,8 +50,7 @@
                 </h2>
 
                 <span class="booking-detail-created">
-                    Dibuat
-                    {{ \Carbon\Carbon::parse($booking['created_at'])->translatedFormat('d F Y, H:i') }}
+                    Dibuat {{ $booking['created_at_full'] }}
                 </span>
             </div>
 
@@ -139,17 +138,17 @@
                 <div class="booking-info-grid">
 
                     <div class="booking-info-item">
-                        <span>Kontak Akun</span>
-                        <strong>
+                        <span>Kontak Akun (Disamarkan)</span>
+                        <strong title="Kontak disamarkan untuk melindungi privasi pengunjung">
                             {{ $booking['user_name'] }}
                         </strong>
                     </div>
 
                     <div class="booking-info-item">
-                        <span>User ID</span>
-                        <strong>
-                            #{{ $booking['user_id'] }}
-                        </strong>
+                        <span>Status Pemesanan</span>
+                        <span class="booking-status {{ $booking['booking_status_tone'] }}">
+                            {{ $booking['booking_status_label'] }}
+                        </span>
                     </div>
 
                     <div class="booking-info-item">
@@ -162,7 +161,11 @@
                     <div class="booking-info-item">
                         <span>Status Warga</span>
 
-                        @if ($booking['is_warga_kota'])
+                        @if (is_null($booking['is_warga_kota']))
+                        <span class="booking-status muted">
+                            Belum terverifikasi
+                        </span>
+                        @elseif ($booking['is_warga_kota'])
                         <span class="booking-status success">
                             Warga Kota
                         </span>
@@ -206,7 +209,7 @@
                     <div>
 
                         <span class="booking-schedule-type">
-                            {{ $booking['type'] === 'regular' ? 'Regular Slot' : 'Event Schedule' }}
+                            {{ $booking['type'] === 'regular' ? 'Tiket Reguler' : 'Tiket Event' }}
                         </span>
 
                         <h3>
@@ -216,28 +219,6 @@
                         <p>
                             {{ $booking['schedule_detail'] }}
                         </p>
-
-                        <div class="booking-relation-id">
-
-                            @if ($booking['regular_slot_id'])
-                            <span>
-                                regular_slot_id:
-                                <strong>
-                                    {{ $booking['regular_slot_id'] }}
-                                </strong>
-                            </span>
-                            @endif
-
-                            @if ($booking['event_schedule_id'])
-                            <span>
-                                event_schedule_id:
-                                <strong>
-                                    {{ $booking['event_schedule_id'] }}
-                                </strong>
-                            </span>
-                            @endif
-
-                        </div>
 
                     </div>
 
@@ -258,7 +239,7 @@
                         </h3>
 
                         <p>
-                            Riwayat payment transaction untuk booking ini.
+                            Riwayat transaksi pembayaran untuk pemesanan ini.
                         </p>
                     </div>
                 </div>
@@ -300,21 +281,30 @@
                             @foreach ($booking['payment_transactions'] as $payment)
                             <tr>
 
-                                <td>
-                                    <span class="booking-code">
+                                <td class="booking-history-code-cell">
+                                    @if (!empty($payment['id']))
+                                    <a
+                                        href="{{ route('admin.payment.show', ['payment' => $payment['id']]) }}"
+                                        class="booking-history-code"
+                                        title="{{ $payment['code'] }}">
+                                        {{ $payment['code'] }}
+                                    </a>
+                                    @else
+                                    <span class="booking-history-code" title="{{ $payment['code'] }}">
                                         {{ $payment['code'] }}
                                     </span>
+                                    @endif
                                 </td>
 
-                                <td>
+                                <td class="booking-history-method">
                                     {{ $payment['method'] }}
                                 </td>
 
-                                <td>
+                                <td class="booking-history-amount">
                                     Rp {{ number_format($payment['amount'], 0, ',', '.') }}
                                 </td>
 
-                                <td>
+                                <td class="booking-history-status">
 
                                     @if ($payment['status'] === 'paid')
                                     <span class="booking-status success">
@@ -322,7 +312,7 @@
                                     </span>
                                     @elseif($payment['status'] === 'pending')
                                     <span class="booking-status warning">
-                                        Pending
+                                        Menunggu
                                     </span>
                                     @else
                                     <span class="booking-status danger">
@@ -332,8 +322,11 @@
 
                                 </td>
 
-                                <td>
-                                    {{ \Carbon\Carbon::parse($payment['created_at'])->format('d M Y H:i') }}
+                                <td class="booking-history-time">
+                                    <span>{{ $payment['created_at_date'] ?? $payment['created_at_wib'] }}</span>
+                                    @if (!empty($payment['created_at_time']))
+                                    <small>{{ $payment['created_at_time'] }}</small>
+                                    @endif
                                 </td>
 
                             </tr>
@@ -345,6 +338,16 @@
 
                 </div>
 
+                @else
+                <div class="booking-no-data">
+                    <span class="material-symbols-rounded">
+                        payments
+                    </span>
+
+                    <span>
+                        Belum ada transaksi pembayaran yang tercatat.
+                    </span>
+                </div>
                 @endif
 
             </div>
@@ -373,7 +376,7 @@
                     <span>Total</span>
 
                     <strong>
-                        @if ($booking['amount'] === 0)
+                        @if ($booking['payment_status'] === 'free' || (float) $booking['amount'] <= 0)
                         Gratis
                         @else
                         Rp {{ number_format($booking['amount'], 0, ',', '.') }}
@@ -479,19 +482,17 @@
 
                         <div class="booking-qr-content">
 
-                            <strong>
-                                {{ $qr['code'] }}
+                            <strong title="ID Record QR: {{ $qr['code'] }}">
+                                {{ $qr['code_short'] }}
                             </strong>
 
                             <span>
-                                Berlaku sampai
-                                {{ $qr['valid_until'] }}
+                                Berlaku sampai {{ $qr['valid_until'] }}
                             </span>
 
-                            @if ($qr['regenerated_from'])
-                            <small>
-                                Regenerasi dari
-                                {{ $qr['regenerated_from'] }}
+                            @if ($qr['regenerated_from_short'])
+                            <small title="ID Record QR Sebelumnya: {{ $qr['regenerated_from'] }}">
+                                Regenerasi dari {{ $qr['regenerated_from_short'] }}
                             </small>
                             @endif
 
@@ -555,9 +556,9 @@
                     @foreach ($booking['access_logs'] as $log)
                     <div class="booking-access-item">
 
-                        <div class="booking-access-icon success">
+                        <div class="booking-access-icon {{ $log['is_valid'] ? 'success' : 'danger' }}">
                             <span class="material-symbols-rounded">
-                                check
+                                {{ $log['is_valid'] ? 'check' : 'close' }}
                             </span>
                         </div>
 
@@ -571,8 +572,10 @@
                             </span>
 
                             <small>
-                                Petugas ID:
-                                {{ $log['officer'] }}
+                                Petugas: {{ $log['officer'] }}
+                                @if (!empty($log['note']))
+                                    · {{ $log['note'] }}
+                                @endif
                             </small>
                         </div>
 

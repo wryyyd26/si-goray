@@ -147,7 +147,7 @@
                             id="paymentSearch"
                             name="search"
                             value="{{ $filters['search'] }}"
-                            placeholder="Kode pembayaran atau ID booking...">
+                            placeholder="Kode bayar, ID booking, atau email/no. HP...">
 
                     </div>
 
@@ -213,7 +213,7 @@
                         <option
                             value="{{ $method }}"
                             @selected($filters['method']===$method)>
-                            {{ $method }}
+                            {{ $methodLabels[$method] ?? $method }}
                         </option>
 
                         @endforeach
@@ -292,12 +292,11 @@
                     <tr>
                         <th class="payment-table-number">No.</th>
                         <th>Pembayaran</th>
-                        <th>Registrasi</th>
+                        <th>Booking</th>
                         <th>Pengunjung</th>
                         <th>Metode</th>
                         <th>Status</th>
-                        <th>Expired</th>
-                        <th>Gateway Ref.</th>
+                        <th>Waktu (WIB)</th>
                         <th class="payment-table-action">Aksi</th>
                     </tr>
                 </thead>
@@ -310,23 +309,32 @@
                     @php
 
                     $status = strtoupper(
-                    (string) $payment->status_pembayaran
+                        (string) $payment->status_pembayaran
                     );
 
                     $statusLabel = match ($status) {
-                    'SUCCESS' => 'Berhasil',
-                    'PENDING' => 'Menunggu',
-                    'FAILED' => 'Gagal',
-                    'CANCELLED' => 'Dibatalkan',
-                    'EXPIRED' => 'Kedaluwarsa',
-                    default => $status,
+                        'SUCCESS', 'SETTLEMENT', 'PAID', 'BERHASIL' => 'Berhasil',
+                        'PENDING', 'MENUNGGU' => 'Menunggu',
+                        'FAILED', 'DENY', 'GAGAL' => 'Gagal',
+                        'CANCELLED', 'CANCELED', 'DIBATALKAN' => 'Dibatalkan',
+                        'EXPIRED', 'KEDALUWARSA' => 'Kedaluwarsa',
+                        default => $status ?: '-',
                     };
 
                     $statusClass = match ($status) {
-                    'SUCCESS' => 'success',
-                    'PENDING' => 'pending',
-                    default => 'failed',
+                        'SUCCESS', 'SETTLEMENT', 'PAID', 'BERHASIL' => 'success',
+                        'PENDING', 'MENUNGGU' => 'pending',
+                        'EXPIRED', 'KEDALUWARSA' => 'expired',
+                        'CANCELLED', 'CANCELED', 'DIBATALKAN' => 'cancelled',
+                        default => 'failed',
                     };
+
+                    $isRegularBooking = strtoupper((string) ($payment->jenis_booking ?? '')) === 'REGULER';
+                    $isEventBooking = strtoupper((string) ($payment->jenis_booking ?? '')) === 'EVENT';
+
+                    $residencyLabel = is_null($payment->status_warga_kota)
+                        ? 'Belum terverifikasi'
+                        : ($payment->status_warga_kota ? 'Warga Kota' : 'Non-Warga');
 
                     @endphp
 
@@ -341,41 +349,79 @@
                         {{-- KODE PEMBAYARAN & NOMINAL --}}
                         <td>
 
-                            <strong>
+                            <a
+                                href="{{ route('admin.payment.show', ['payment' => $payment->id]) }}"
+                                class="payment-code-link"
+                                title="Lihat detail {{ $payment->kode_bayar }}">
                                 {{ $payment->kode_bayar }}
-                            </strong>
+                            </a>
 
-                            <div>
+                            <div class="payment-nominal-value">
                                 Rp {{ number_format(
-                                        $payment->nominal,
-                                        0,
-                                        ',',
-                                        '.'
-                                    ) }}
+                                    (float) $payment->nominal,
+                                    0,
+                                    ',',
+                                    '.'
+                                ) }}
                             </div>
 
                         </td>
 
 
-                        {{-- ID REGISTRASI --}}
+                        {{-- BOOKING & JENIS --}}
                         <td>
-                            <code>
-                                {{ $payment->booking_id }}
-                            </code>
+                            <div class="payment-booking-cell">
+                                <div class="payment-booking-top">
+                                    @if ($isRegularBooking)
+                                        <span class="payment-type-pill regular">Reguler</span>
+                                    @elseif ($isEventBooking)
+                                        <span class="payment-type-pill event">Event</span>
+                                    @endif
+
+                                    @if ($payment->booking_id)
+                                        <a
+                                            href="{{ route('admin.booking.show', ['booking' => $payment->booking_id]) }}"
+                                            class="payment-registration-link"
+                                            title="UUID Booking: {{ $payment->booking_id }}">
+                                            {{ $payment->booking_short }}
+                                        </a>
+                                    @else
+                                        <span class="payment-muted-text">-</span>
+                                    @endif
+                                </div>
+
+                                @if ($isEventBooking && !empty($payment->nama_event))
+                                    <span class="payment-booking-event" title="{{ $payment->nama_event }}">
+                                        {{ $payment->nama_event }}
+                                    </span>
+                                @endif
+                            </div>
                         </td>
 
 
-                        {{-- PENGUNJUNG --}}
+                        {{-- PENGUNJUNG (DISAMARKAN) --}}
                         <td>
-                            <span title="Nama pengunjung belum tersedia pada query">
-                                -
-                            </span>
+                            <div class="payment-visitor-cell">
+                                <span
+                                    class="payment-visitor-name"
+                                    title="Kontak disamarkan untuk melindungi privasi pengunjung">
+                                    {{ $payment->visitor_masked ?? 'Pengguna tidak ditemukan' }}
+                                </span>
+                                <small class="payment-visitor-meta">
+                                    {{ $residencyLabel }}
+                                </small>
+                            </div>
                         </td>
 
 
                         {{-- METODE --}}
                         <td>
-                            {{ $payment->metode_pembayaran }}
+                            <span class="payment-method-badge">
+                                <span class="material-symbols-rounded" aria-hidden="true">
+                                    {{ $payment->method_icon ?? 'payments' }}
+                                </span>
+                                {{ $payment->method_label }}
+                            </span>
                         </td>
 
 
@@ -387,20 +433,26 @@
                         </td>
 
 
-                        {{-- EXPIRED --}}
+                        {{-- WAKTU TRANSAKSI & BATAS BAYAR --}}
                         <td>
-                            {{ $payment->expired_at
-                                    ? \Carbon\Carbon::parse($payment->expired_at)->format('d/m/Y H:i')
-                                    : '-'
-                                }}
-                        </td>
+                            <div class="payment-time-cell">
+                                @if ($payment->created_at_wib)
+                                    <span class="payment-time-main">
+                                        {{ $payment->created_at_wib->translatedFormat('d M Y') }}
+                                    </span>
+                                    <small class="payment-time-sub">
+                                        {{ $payment->created_at_wib->format('H:i') }} WIB
+                                    </small>
+                                @else
+                                    <span class="payment-muted-text">-</span>
+                                @endif
 
-
-                        {{-- GATEWAY REFERENCE --}}
-                        <td>
-                            <code>
-                                {{ $payment->referensi_gateway ?? '-' }}
-                            </code>
+                                @if ($statusClass === 'pending' && $payment->expired_at_wib)
+                                    <small class="payment-time-expiry">
+                                        Batas: {{ $payment->expired_at_wib->translatedFormat('d M, H:i') }} WIB
+                                    </small>
+                                @endif
+                            </div>
                         </td>
 
 
@@ -422,8 +474,12 @@
                     @empty
 
                     <tr>
-                        <td colspan="9" style="text-align:center;padding:24px">
-                            Belum ada transaksi pembayaran yang sesuai filter.
+                        <td colspan="8" class="payment-empty-cell">
+                            <div class="payment-empty-state">
+                                <span class="material-symbols-rounded">receipt_long</span>
+                                <strong>Belum ada transaksi pembayaran</strong>
+                                <span>Tidak ada data transaksi yang sesuai dengan kata kunci atau filter saat ini.</span>
+                            </div>
                         </td>
                     </tr>
 
