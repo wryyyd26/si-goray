@@ -7,6 +7,7 @@ use App\Models\Identity;
 use App\Models\PetugasGerbang;
 use App\Models\User;
 use App\Services\GateAccessService;
+use App\Services\GateIdentityVerificationService;
 use App\Services\QrTicketService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
@@ -21,6 +22,7 @@ class GateSingleUseFlowTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        config(['identity.hash_key' => 'synthetic-gate-test-key']);
 
         if (DB::connection()->getDatabaseName() !== 'gor_reservation_testing') {
             throw new \RuntimeException('Tes hanya boleh dijalankan pada gor_reservation_testing.');
@@ -58,7 +60,7 @@ class GateSingleUseFlowTest extends TestCase
         $identity = Identity::create([
             'user_id' => $user->id,
             'nik_enc' => '3576010101900002',
-            'nik_hash' => hash('sha256', (string) Str::uuid()),
+            'nik_hash' => hash_hmac('sha256', '3576010101900002', config('identity.hash_key')),
             'tanggal_lahir_enc' => '1990-01-01',
             'status_warga_kota' => false,
             'sumber_validasi' => 'local',
@@ -77,6 +79,7 @@ class GateSingleUseFlowTest extends TestCase
         ]);
 
         $petugas = PetugasGerbang::create([
+            'user_id' => User::factory()->create()->id,
             'nama' => 'Petugas Test',
             'username' => 'gate_' . Str::lower(Str::random(12)),
             'aktif' => true,
@@ -92,16 +95,20 @@ class GateSingleUseFlowTest extends TestCase
         [$booking, $qr, $petugas] = $this->prepareQrAndOfficer();
         $gate = app(GateAccessService::class);
 
-        $first = $gate->scan($qr->payload_signed, $petugas);
-        $this->assertTrue($first['success']);
-        $this->assertSame('BERHASIL', $first['hasil']);
+        $token = $petugas->user->createToken('gate-access', ['gate:scan'], now()->addHours(8))->accessToken;
+        $first = $gate->scan($qr->payload_signed, $petugas->user, $token->id);
+        $this->assertFalse($first['access_granted']);
+        $this->assertSame('PENDING', $first['status']);
+        $this->assertSame('AKTIF', $qr->fresh()->status_qr);
+        $final = app(GateIdentityVerificationService::class)->verify($first['verification_id'], $petugas->user, $token->id, 'KTP_EL', '3576010101900002', true, true);
+        $this->assertTrue($final['access_granted']);
         $this->assertDatabaseHas('qr_tickets', [
             'id' => $qr->id,
             'booking_id' => $booking->id,
             'status_qr' => 'SUDAH_DIPAKAI',
         ]);
 
-        $second = $gate->scan($qr->payload_signed, $petugas);
+        $second = $gate->scan($qr->payload_signed, $petugas->user, $token->id);
         $this->assertFalse($second['success']);
         $this->assertSame('GAGAL', $second['hasil']);
         $this->assertSame('QR_TIDAK_AKTIF', $second['reason']);
@@ -121,7 +128,8 @@ class GateSingleUseFlowTest extends TestCase
         [, $qr, $petugas] = $this->prepareQrAndOfficer();
         $petugas->update(['aktif' => false]);
 
-        $result = app(GateAccessService::class)->scan($qr->payload_signed, $petugas->fresh());
+        $token = $petugas->user->createToken('gate-access', ['gate:scan'], now()->addHours(8))->accessToken;
+        $result = app(GateAccessService::class)->scan($qr->payload_signed, $petugas->user, $token->id);
         $this->assertFalse($result['success']);
         $this->assertSame('PETUGAS_TIDAK_AKTIF', $result['reason']);
         $this->assertDatabaseHas('qr_tickets', [

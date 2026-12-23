@@ -138,10 +138,12 @@ Route::middleware([
 Route::middleware([
     'auth:sanctum',
     'abilities:gate:scan',
-])->post(
-    '/gate/scan',
-    [GateAccessController::class, 'scan']
-);
+    'throttle:60,1',
+])->group(function () {
+    Route::post('/gate/scan', [GateAccessController::class, 'scan']);
+    Route::post('/gate/verify-identity', [GateAccessController::class, 'verifyIdentity']);
+    Route::post('/gate/reject', [GateAccessController::class, 'reject']);
+});
 
 /*
 |--------------------------------------------------------------------------

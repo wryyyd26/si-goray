@@ -3,66 +3,86 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use App\Services\GateAccessService;
+use App\Services\GateIdentityVerificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Validation\Rule;
+use Laravel\Sanctum\PersonalAccessToken;
 
 class GateAccessController extends Controller
 {
-    public function scan(
-        Request $request,
-        GateAccessService $gateAccessService
-    ): JsonResponse {
-        $validated = $request->validate([
-            'qr_payload' => ['required', 'string', 'max:4096'],
+    public function scan(Request $request, GateAccessService $gate): JsonResponse
+    {
+        $actor = $this->actor($request);
+        if (!$actor) {
+            return $this->denied();
+        }
+        $data = $request->validate(['qr_payload' => ['required', 'string', 'max:4096']]);
+
+        return $this->response($gate->scan($data['qr_payload'], ...$actor));
+    }
+
+    public function verifyIdentity(Request $request, GateIdentityVerificationService $service): JsonResponse
+    {
+        $actor = $this->actor($request);
+        if (!$actor) {
+            return $this->denied();
+        }
+        $data = $request->validate([
+            'verification_id' => ['required', 'uuid'],
+            'document_type' => ['required', 'string', Rule::in(GateIdentityVerificationService::DOCUMENT_TYPES)],
+            'nik' => ['required', 'string', 'regex:/\A[0-9]{16}\z/'],
+            'document_checked' => ['required', 'boolean'],
+            'category_checked' => ['required', 'boolean'],
         ]);
 
-        // Identitas diperoleh dari token Sanctum.
+        return $this->response($service->verify(
+            $data['verification_id'], $actor[0], $actor[1],
+            $data['document_type'], $data['nik'],
+            $data['document_checked'] === true, $data['category_checked'] === true,
+        ));
+    }
+
+    public function reject(Request $request, GateIdentityVerificationService $service): JsonResponse
+    {
+        $actor = $this->actor($request);
+        if (!$actor) {
+            return $this->denied();
+        }
+        $data = $request->validate([
+            'verification_id' => ['required', 'uuid'],
+            'reason' => ['required', 'string', Rule::in(GateIdentityVerificationService::REJECT_REASONS)],
+        ]);
+
+        return $this->response($service->reject($data['verification_id'], $actor[0], $actor[1], $data['reason']));
+    }
+
+    private function actor(Request $request): ?array
+    {
         $user = $request->user();
-
-        if (!$user) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Pengguna belum login.',
-            ], 401);
+        $token = $user?->currentAccessToken();
+        if (!$user instanceof User || !$request->bearerToken() || !$token instanceof PersonalAccessToken
+            || $token->name !== 'gate-access' || !$token->can('gate:scan') || !$user->petugasGerbang?->aktif) {
+            return null;
         }
+        return [$user, (int) $token->getKey()];
+    }
 
-        // Jangan percaya petugas_id dari request.
-        $petugas = $user->petugasGerbang;
-
-        if (!$petugas) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Akun tidak memiliki hak akses petugas.',
-            ], 403);
-        }
-
-        if (!$petugas->aktif) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Akun petugas tidak aktif.',
-            ], 403);
-        }
-
-        // Verifikasi bahwa token memiliki izin scan.
-        if (!$user->tokenCan('gate:scan')) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Token tidak memiliki izin scan.',
-            ], 403);
-        }
-
-        $result = $gateAccessService->scan(
-            $validated['qr_payload'],
-            $petugas
-        );
-
+    private function denied(): JsonResponse
+    {
         return response()->json([
-            'success' => $result['success'],
-            'hasil' => $result['hasil'],
-            'reason' => $result['reason'],
-            'message' => $result['message'],
-        ], $result['success'] ? 200 : 422);
+            'status' => 'DENIED', 'success' => false, 'access_granted' => false,
+            'hasil' => 'GAGAL', 'reason' => 'FORBIDDEN',
+            'message' => 'Hak akses petugas tidak tersedia.',
+        ], 403);
+    }
+
+    private function response(array $result): JsonResponse
+    {
+        $http = $result['http_status'];
+        unset($result['http_status']);
+        return response()->json($result, $http)->header('Cache-Control', 'no-store');
     }
 }

@@ -9,6 +9,7 @@ use App\Models\PetugasGerbang;
 use App\Models\TariffReference;
 use App\Models\User;
 use App\Services\GateAccessService;
+use App\Services\GateIdentityVerificationService;
 use App\Services\QrTicketService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -26,6 +27,7 @@ class GateAccessTest extends TestCase
         // Pemeriksaan ini dilakukan setelah parent::setUp(), jadi bukan pengganti
         // isolasi database melalui konfigurasi/izin pengguna MySQL.
         parent::setUp();
+        config(['identity.hash_key' => 'synthetic-gate-test-key']);
 
         if (DB::connection()->getDatabaseName() !== 'gor_reservation_testing') {
             throw new RuntimeException('Database testing tidak sesuai.');
@@ -43,7 +45,7 @@ class GateAccessTest extends TestCase
         $identity = Identity::create([
             'user_id' => $user->id,
             'nik_enc' => $nik,
-            'nik_hash' => hash('sha256', $nik),
+            'nik_hash' => hash_hmac('sha256', $nik, config('identity.hash_key')),
             'tanggal_lahir_enc' => '1990-01-01',
             'status_warga_kota' => false,
             'sumber_validasi' => 'local',
@@ -82,6 +84,7 @@ class GateAccessTest extends TestCase
     private function buatPetugas(bool $aktif = true): PetugasGerbang
     {
         return PetugasGerbang::create([
+            'user_id' => User::factory()->create()->id,
             'nama' => 'Petugas Pengujian',
             'username' => 'gate_' . Str::lower(Str::random(12)),
             'no_hp' => '081234567890',
@@ -94,20 +97,38 @@ class GateAccessTest extends TestCase
         return app(QrTicketService::class)->generate($this->buatBooking());
     }
 
-    public function test_scan_valid_memberikan_akses_dan_menghabiskan_qr(): void
+    private function scan(string $payload, PetugasGerbang $petugas): array
+    {
+        $token = $petugas->user->tokens()->where('name', 'gate-access')->first()
+            ?? $petugas->user->createToken('gate-access', ['gate:scan'], now()->addHours(8))->accessToken;
+
+        return app(GateAccessService::class)->scan($payload, $petugas->user, $token->id);
+    }
+
+    private function confirm(array $scan, PetugasGerbang $petugas, string $nik = '3576010101900001'): array
+    {
+        $token = $petugas->user->tokens()->where('name', 'gate-access')->firstOrFail();
+
+        return app(GateIdentityVerificationService::class)->verify(
+            $scan['verification_id'], $petugas->user, $token->id, 'KTP_EL', $nik, true, true
+        );
+    }
+
+    public function test_scan_valid_membuat_sesi_dan_verifikasi_menghabiskan_qr(): void
     {
         $qr = $this->buatQrValid();
         $petugas = $this->buatPetugas();
+        $scan = $this->scan($qr->payload_signed, $petugas);
+        $this->assertSame(202, $scan['http_status']);
+        $this->assertFalse($scan['access_granted']);
+        $this->assertSame('AKTIF', $qr->fresh()->status_qr);
+        $this->assertDatabaseCount('access_logs', 0);
 
-        $hasil = app(GateAccessService::class)->scan($qr->payload_signed, $petugas);
-
-        $this->assertTrue($hasil['success']);
-        $this->assertSame('BERHASIL', $hasil['hasil']);
+        $hasil = $this->confirm($scan, $petugas);
+        $this->assertTrue($hasil['access_granted']);
         $this->assertSame('SUDAH_DIPAKAI', $qr->fresh()->status_qr);
         $this->assertDatabaseHas('access_logs', [
-            'qr_ticket_id' => $qr->id,
-            'petugas_id' => $petugas->id,
-            'hasil_validasi' => 'BERHASIL',
+            'qr_ticket_id' => $qr->id, 'petugas_id' => $petugas->id, 'hasil_validasi' => 'BERHASIL',
         ]);
     }
 
@@ -115,14 +136,12 @@ class GateAccessTest extends TestCase
     {
         $qr = $this->buatQrValid();
         $petugas = $this->buatPetugas();
-        $service = app(GateAccessService::class);
-
-        $pertama = $service->scan($qr->payload_signed, $petugas);
-        $kedua = $service->scan($qr->payload_signed, $petugas);
-
-        $this->assertTrue($pertama['success']);
-        $this->assertFalse($kedua['success']);
+        $pertama = $this->scan($qr->payload_signed, $petugas);
+        $this->assertTrue($this->confirm($pertama, $petugas)['access_granted']);
+        $kedua = $this->scan($qr->payload_signed, $petugas);
+        $this->assertFalse($kedua['access_granted']);
         $this->assertSame('QR_TIDAK_AKTIF', $kedua['reason']);
+        $this->assertFalse($this->confirm($pertama, $petugas)['access_granted']);
         $this->assertSame(1, AccessLog::where('qr_ticket_id', $qr->id)
             ->where('hasil_validasi', 'BERHASIL')->count());
         $this->assertSame(1, AccessLog::where('qr_ticket_id', $qr->id)
@@ -134,10 +153,8 @@ class GateAccessTest extends TestCase
         $qr = $this->buatQrValid();
         $petugas = $this->buatPetugas();
         $qr->update(['waktu_expired' => now()->subMinute()]);
-
-        $hasil = app(GateAccessService::class)->scan($qr->payload_signed, $petugas);
-
-        $this->assertFalse($hasil['success']);
+        $hasil = $this->scan($qr->payload_signed, $petugas);
+        $this->assertFalse($hasil['access_granted']);
         $this->assertSame('QR_EXPIRED', $hasil['reason']);
         $this->assertSame(0, AccessLog::where('hasil_validasi', 'BERHASIL')->count());
     }
@@ -147,14 +164,9 @@ class GateAccessTest extends TestCase
         $qr = $this->buatQrValid();
         $petugas = $this->buatPetugas();
         [$encoded, $signature] = explode('.', $qr->payload_signed, 2);
-        $signaturePalsu = ($signature[0] === 'a' ? 'b' : 'a') . substr($signature, 1);
-
-        $hasil = app(GateAccessService::class)->scan(
-            $encoded . '.' . $signaturePalsu,
-            $petugas
-        );
-
-        $this->assertFalse($hasil['success']);
+        $signaturePalsu = ($signature[0] === 'a' ? 'b' : 'a').substr($signature, 1);
+        $hasil = $this->scan($encoded.'.'.$signaturePalsu, $petugas);
+        $this->assertFalse($hasil['access_granted']);
         $this->assertSame('SIGNATURE_TIDAK_VALID', $hasil['reason']);
         $this->assertDatabaseCount('access_logs', 0);
     }
@@ -163,10 +175,8 @@ class GateAccessTest extends TestCase
     {
         $qr = $this->buatQrValid();
         $petugas = $this->buatPetugas(false);
-
-        $hasil = app(GateAccessService::class)->scan($qr->payload_signed, $petugas);
-
-        $this->assertFalse($hasil['success']);
+        $hasil = $this->scan($qr->payload_signed, $petugas);
+        $this->assertFalse($hasil['access_granted']);
         $this->assertSame('PETUGAS_TIDAK_AKTIF', $hasil['reason']);
         $this->assertSame('AKTIF', $qr->fresh()->status_qr);
         $this->assertDatabaseCount('access_logs', 0);
@@ -177,16 +187,11 @@ class GateAccessTest extends TestCase
         $qr = $this->buatQrValid();
         $petugas = $this->buatPetugas();
         $qr->booking->update(['status_booking' => 'CANCELLED']);
-
-        $hasil = app(GateAccessService::class)->scan($qr->payload_signed, $petugas);
-
-        $this->assertFalse($hasil['success']);
+        $hasil = $this->scan($qr->payload_signed, $petugas);
+        $this->assertFalse($hasil['access_granted']);
         $this->assertSame('BOOKING_BELUM_CONFIRMED', $hasil['reason']);
         $this->assertSame('AKTIF', $qr->fresh()->status_qr);
-        $this->assertDatabaseMissing('access_logs', [
-            'qr_ticket_id' => $qr->id,
-            'hasil_validasi' => 'BERHASIL',
-        ]);
+        $this->assertDatabaseMissing('access_logs', ['qr_ticket_id' => $qr->id, 'hasil_validasi' => 'BERHASIL']);
     }
 
     public function test_qr_lama_setelah_regenerasi_ditolak(): void
@@ -194,23 +199,20 @@ class GateAccessTest extends TestCase
         $qrLama = $this->buatQrValid();
         $qrBaru = app(QrTicketService::class)->regenerate($qrLama->booking);
         $petugas = $this->buatPetugas();
-
-        $hasilLama = app(GateAccessService::class)->scan($qrLama->payload_signed, $petugas);
-        $hasilBaru = app(GateAccessService::class)->scan($qrBaru->payload_signed, $petugas);
-
-        $this->assertFalse($hasilLama['success']);
+        $hasilLama = $this->scan($qrLama->payload_signed, $petugas);
+        $hasilBaru = $this->scan($qrBaru->payload_signed, $petugas);
+        $this->assertFalse($hasilLama['access_granted']);
         $this->assertSame('QR_TIDAK_AKTIF', $hasilLama['reason']);
-        $this->assertTrue($hasilBaru['success']);
+        $this->assertSame(202, $hasilBaru['http_status']);
+        $this->assertTrue($this->confirm($hasilBaru, $petugas)['access_granted']);
         $this->assertSame('SUDAH_DIPAKAI', $qrBaru->fresh()->status_qr);
     }
 
     public function test_format_qr_tidak_valid_ditolak(): void
     {
         $petugas = $this->buatPetugas();
-
-        $hasil = app(GateAccessService::class)->scan('bukan-qr-yang-valid', $petugas);
-
-        $this->assertFalse($hasil['success']);
+        $hasil = $this->scan('bukan-qr-yang-valid', $petugas);
+        $this->assertFalse($hasil['access_granted']);
         $this->assertSame('FORMAT_QR_TIDAK_VALID', $hasil['reason']);
         $this->assertDatabaseCount('access_logs', 0);
     }
