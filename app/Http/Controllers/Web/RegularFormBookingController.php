@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\Identity;
 use App\Services\BookingService;
+use App\Services\FreeBookingConfirmationService;
 use App\Services\IdentityService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -68,12 +69,28 @@ class RegularFormBookingController extends Controller
                     throw new InvalidArgumentException('Kategori warga tidak sesuai dengan hasil validasi NIK.');
                 }
 
-                return $bookings->createBooking([
+                $booking = $bookings->createBooking([
                     'user_id' => (string) $user->id,
                     'identity_id' => (string) $identity->id,
                     'jenis_booking' => 'REGULER',
                     'regular_slot_id' => $data['regular_slot_id'],
                 ]);
+
+                // Konfirmasi non-retribusi dalam transaksi pembuatan booking.
+                // Keputusan retribusi berasal dari BookingService, bukan form.
+                if (!$booking->retribusi_diperlukan) {
+                    app(FreeBookingConfirmationService::class)->confirm(
+                        (string) $booking->id,
+                        (string) $user->id
+                    );
+
+                    $booking->refresh();
+                    if ($booking->status_booking !== 'CONFIRMED' || !$booking->activeQrTicket) {
+                        throw new RuntimeException('Konfirmasi gratis belum menghasilkan tiket aktif.');
+                    }
+                }
+
+                return $booking;
             });
         } catch (InvalidArgumentException $e) {
             return redirect()->route('activity.reguler')->with('error', $e->getMessage());

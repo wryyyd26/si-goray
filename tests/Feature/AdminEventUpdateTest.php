@@ -34,6 +34,7 @@ class AdminEventUpdateTest extends TestCase
         return array_merge([
             'name' => 'Event Update Test',
             'description' => 'Pengujian perubahan event',
+            'category' => 'event',
             'date' => self::DATE,
             'start_time' => '10:00',
             'end_time' => '12:00',

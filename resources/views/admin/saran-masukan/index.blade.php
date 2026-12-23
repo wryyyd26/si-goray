@@ -8,7 +8,7 @@
         <div class="sm-heading">
             <div>
                 <h1>Saran & Masukan</h1>
-                <p>Kelola feedback dan pesan reservasi dari pengguna SI-GORAY.</p>
+                <p>Kelola feedback dan pesan reservasi dari pengguna MAJA-TIX.</p>
             </div>
         </div>
 
@@ -60,7 +60,7 @@
             <div class="sm-table-heading">
                 <div>
                     <h3>Daftar Pesan Masuk</h3>
-                    <p>Daftar saran dan masukan yang diterima SI-GORAY.</p>
+                    <p>Daftar saran dan masukan yang diterima MAJA-TIX.</p>
                 </div>
             </div>
 
@@ -154,11 +154,13 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr>
-                                <td colspan="6">
-                                    <div class="sm-empty">
-                                        <span class="material-symbols-rounded">inbox</span>
-                                        <strong>Pesan tidak ditemukan</strong>
+                            <tr class="sm-empty-row">
+                                <td colspan="6" class="sm-empty-cell">
+                                    <div class="sm-empty-state">
+                                        <div class="sm-empty-icon" aria-hidden="true">
+                                            <span class="material-symbols-rounded">inbox</span>
+                                        </div>
+                                        <h3>Pesan tidak ditemukan</h3>
                                         <p>Belum ada pesan yang sesuai. Coba ubah kata kunci atau filter pencarian.</p>
                                     </div>
                                 </td>

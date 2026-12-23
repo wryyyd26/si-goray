@@ -17,33 +17,39 @@
         $status = strtoupper((string) $payment->status_pembayaran);
 
         $statusLabel = match ($status) {
-            'SUCCESS' => 'Berhasil',
-            'PENDING' => 'Menunggu Pembayaran',
-            'FAILED' => 'Gagal',
-            'CANCELLED' => 'Dibatalkan',
-            'EXPIRED' => 'Kedaluwarsa',
+            'SUCCESS', 'SETTLEMENT', 'PAID', 'BERHASIL' => 'Berhasil',
+            'PENDING', 'MENUNGGU' => 'Menunggu Pembayaran',
+            'FAILED', 'DENY', 'GAGAL' => 'Gagal',
+            'CANCELLED', 'CANCELED', 'DIBATALKAN' => 'Dibatalkan',
+            'EXPIRED', 'KEDALUWARSA' => 'Kedaluwarsa',
             default => $status ?: 'Tidak Diketahui',
         };
 
         $statusClass = match ($status) {
-            'SUCCESS' => 'success',
-            'PENDING' => 'warning',
+            'SUCCESS', 'SETTLEMENT', 'PAID', 'BERHASIL' => 'success',
+            'PENDING', 'MENUNGGU' => 'warning',
+            'EXPIRED', 'KEDALUWARSA' => 'expired',
+            'CANCELLED', 'CANCELED', 'DIBATALKAN' => 'cancelled',
             default => 'danger',
         };
 
         $nominal = (float) $payment->nominal;
 
-        $expiredAt = $payment->expired_at ? \Carbon\Carbon::parse($payment->expired_at)->format('d/m/Y H:i') : '-';
+        $expiredAt = $expiredAtWib ? $expiredAtWib->translatedFormat('d F Y, H:i') . ' WIB' : '-';
 
-        $createdAt = $payment->created_at ? \Carbon\Carbon::parse($payment->created_at)->format('d/m/Y H:i') : '-';
+        $createdAt = $createdAtWib ? $createdAtWib->translatedFormat('d F Y, H:i') . ' WIB' : '-';
 
         $bookingId = $booking->id ?? null;
 
         $jenisBooking = match (strtoupper((string) ($booking->jenis_booking ?? ''))) {
             'REGULER' => 'Tiket Reguler',
-            'EVENT' => 'Tiket Event',
+            'EVENT' => !empty($booking->nama_event) ? 'Tiket Event · ' . $booking->nama_event : 'Tiket Event',
             default => 'Tidak tersedia',
         };
+
+        $residencyLabel = !$booking || is_null($booking->status_warga_kota)
+            ? 'Belum terverifikasi'
+            : ($booking->status_warga_kota ? 'Warga Kota' : 'Non-Warga');
     @endphp
 
     <div class="payment-page">
@@ -140,7 +146,7 @@
                             </div>
 
                             <div class="payment-detail-value" id="detailMetode">
-                                {{ $payment->metode_pembayaran ?: '-' }}
+                                {{ $methodLabel ?: '-' }}
                             </div>
 
                         </div>
@@ -166,7 +172,7 @@
                             </div>
 
                             <div class="payment-detail-value" id="detailCreatedAt">
-                                {{ $createdAt }} WIB
+                                {{ $createdAt }}
                             </div>
 
                         </div>
@@ -180,9 +186,6 @@
 
                             <div class="payment-detail-value" id="detailExpired">
                                 {{ $expiredAt }}
-                                @if ($expiredAt !== '-')
-                                    WIB
-                                @endif
                             </div>
 
                         </div>
@@ -227,18 +230,24 @@
 
                             <div class="payment-related-main">
 
-                                {{-- ID BOOKING ASLI --}}
-                                <div class="payment-related-code" id="detailRegistration">
-                                    {{ $bookingId ?? 'Booking tidak ditemukan' }}
+                                {{-- ID BOOKING --}}
+                                <div class="payment-related-code" id="detailRegistration" title="{{ $bookingId ?? '' }}">
+                                    {{ $bookingId ? $bookingShort : 'Booking tidak ditemukan' }}
                                 </div>
 
-                                {{-- ID PENGGUNA --}}
-                                <div class="payment-related-name" id="detailVisitor">
-                                    @if ($booking && $booking->user_id)
-                                        ID Pengguna:
-                                        {{ $booking->user_id }}
+                                @if ($bookingId)
+                                    <div class="payment-related-uuid">
+                                        UUID: {{ $bookingId }}
+                                    </div>
+                                @endif
+
+                                {{-- KONTAK PENGUNJUNG (DISAMARKAN) --}}
+                                <div class="payment-related-name" id="detailVisitor" title="Kontak disamarkan untuk menjaga privasi">
+                                    @if ($visitorMasked)
+                                        Pengunjung: <strong>{{ $visitorMasked }}</strong>
+                                        <span class="payment-privacy-note">({{ $residencyLabel }})</span>
                                     @else
-                                        Pengguna tidak tersedia
+                                        Pengunjung tidak tersedia
                                     @endif
                                 </div>
 

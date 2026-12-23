@@ -203,7 +203,7 @@ class EventController extends Controller
 
             // Belum ada pemetaan kategori event yang
             // tersimpan dan digunakan secara konsisten.
-            'category' => $event->kategori ?? 'Event',
+            'category' => $event->category,
 
             'remaining' => $remaining,
             'total' => $total,

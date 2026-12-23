@@ -10,14 +10,19 @@
                 class="logo">
         </a>
 
-        <!-- HAMBURGER -->
-        <button
-            class="hamburger"
-            id="hamburger-btn"
-            type="button"
-            aria-label="Buka menu">
-            &#9776;
-        </button>
+        <!-- hamburger -->
+       <button
+    class="hamburger"
+    id="hamburger-btn"
+    type="button"
+    aria-label="Buka menu navigasi"
+    aria-controls="nav-menu"
+    aria-expanded="false"
+>
+    <span class="hamburger-line"></span>
+    <span class="hamburger-line"></span>
+    <span class="hamburger-line"></span>
+</button>
 
         <!-- MENU NAVIGASI -->
         <div class="navbar-menu" id="nav-menu">
@@ -48,13 +53,20 @@
             <!-- NOTIFIKASI PENGUNJUNG -->
             <div class="notification-wrapper">
 
-                <!-- TOMBOL PANDUAN AR -->
-                <a href="{{ route('guides.index') }}"
-        class="ar-navbar-button">
-                    <span class="material-symbols-rounded">
-                        view_in_ar
-                    </span>
-                </a>
+            <!-- AR -->
+               <a
+    href="{{ route('guides.index') }}"
+    class="ar-navbar-button"
+    aria-label="Lihat GOR dalam Augmented Reality"
+    title="Jelajahi GOR 3D & AR"
+>
+    <span
+        class="material-symbols-rounded"
+        aria-hidden="true"
+    >
+        view_in_ar
+    </span>
+</a>
 
                 <!-- TOMBOL LONCENG -->
                 <button
@@ -252,6 +264,84 @@
             </div>
         </div>
     </div>
+</nav>
+
+{{-- ======================================================
+     MAJA-TIX — BOTTOM NAVIGATION KHUSUS HANDPHONE
+     Tidak memengaruhi navbar desktop.
+====================================================== --}}
+
+<nav
+    class="mobile-bottom-nav"
+    aria-label="Navigasi utama handphone"
+>
+    {{-- BERANDA --}}
+    <a
+        href="{{ route('home') }}"
+        class="mobile-bottom-link {{ request()->is('/') ? 'active' : '' }}"
+        @if(request()->is('/')) aria-current="page" @endif
+    >
+        <span class="mobile-bottom-icon">
+            <span class="material-symbols-rounded">
+                home
+            </span>
+        </span>
+
+        <span class="mobile-bottom-label">
+            Beranda
+        </span>
+    </a>
+
+    {{-- EVENT --}}
+    <a
+        href="{{ url('/events') }}"
+        class="mobile-bottom-link {{ request()->is('events*') ? 'active' : '' }}"
+        @if(request()->is('events*')) aria-current="page" @endif
+    >
+        <span class="mobile-bottom-icon">
+            <span class="material-symbols-rounded">
+                event
+            </span>
+        </span>
+
+        <span class="mobile-bottom-label">
+            Event
+        </span>
+    </a>
+
+    {{-- TENTANG KAMI --}}
+    <a
+        href="{{ url('/about') }}"
+        class="mobile-bottom-link {{ request()->is('about*') ? 'active' : '' }}"
+        @if(request()->is('about*')) aria-current="page" @endif
+    >
+        <span class="mobile-bottom-icon">
+            <span class="material-symbols-rounded">
+                info
+            </span>
+        </span>
+
+        <span class="mobile-bottom-label">
+            Tentang Kami
+        </span>
+    </a>
+
+    {{-- KONTAK KAMI --}}
+    <a
+        href="{{ url('/contact') }}"
+        class="mobile-bottom-link {{ request()->is('contact*') ? 'active' : '' }}"
+        @if(request()->is('contact*')) aria-current="page" @endif
+    >
+        <span class="mobile-bottom-icon">
+            <span class="material-symbols-rounded">
+                chat_bubble
+            </span>
+        </span>
+
+        <span class="mobile-bottom-label">
+            Kontak Kami
+        </span>
+    </a>
 </nav>
 
 <!-- JAVASCRIPT NAVBAR -->
@@ -466,10 +556,23 @@ document.addEventListener('DOMContentLoaded', function () {
         accountBtn?.setAttribute('aria-expanded', 'false');
     }
 
-    hamburger?.addEventListener('click', function () {
-        navMenu?.classList.toggle('show');
-        navAuth?.classList.toggle('show');
-    });
+   hamburger?.addEventListener('click', function () {
+    const isOpen = navMenu?.classList.toggle('show') ?? false;
+
+    navAuth?.classList.toggle('show', isOpen);
+    hamburger.classList.toggle('active', isOpen);
+
+    hamburger.setAttribute('aria-expanded', String(isOpen));
+
+    hamburger.setAttribute(
+        'aria-label',
+        isOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'
+    );
+
+    if (!isOpen) {
+        closeDropdowns();
+    }
+});
 
     notificationBtn?.addEventListener('click', function (event) {
         event.stopPropagation();

@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
     <meta charset="utf-8">
-    <title>Laporan SI-GORAY</title>
+    <title>Laporan MAJA-TIX</title>
     <style>
         @page { margin: 22px 25px; }
         body { font-family: DejaVu Sans, sans-serif; font-size: 9px; color: #222; }
@@ -17,7 +17,7 @@
     </style>
 </head>
 <body>
-    <h1>Laporan Operasional SI-GORAY</h1>
+    <h1>Laporan Operasional MAJA-TIX</h1>
     <div class="info">
         Periode: {{ $tanggalMulai }} s.d. {{ $tanggalAkhir }} |
         Jenis: {{ ucfirst($jenis) }} |

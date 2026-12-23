@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Support\PaymentMethodFormatter;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -214,7 +215,10 @@ class AdminReportController extends Controller
                     'jenis' => 'pembayaran',
                     'status_registrasi' => '-',
                     'status_tiket' => '-',
-                    'metode_pembayaran' => $payment->metode_pembayaran ?: '-',
+                    'metode_pembayaran' => PaymentMethodFormatter::label(
+                        $payment->metode_pembayaran,
+                        $payment->status_pembayaran
+                    ),
                     'status_pembayaran' => $statusLabel,
                 ]);
             }

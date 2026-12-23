@@ -4,15 +4,14 @@
 @section('page', 'Kelola Kuota Reguler')
 
 @section('content')
-
-    <div class="regular-page">
+    <div class="regular-page regular-edit-page">
 
         {{-- HEADER --}}
         <div class="regular-page-header">
             <div>
-                <h1>Atur Kuota Reguler</h1>
+                <h1>Atur Kuota Reguler </h1>
                 <p>
-                    Atur kapasitas kunjungan reguler untuk tanggal yang dipilih.
+                    Atur kapasitas dan jam pada sesi reguler yang dipilih.
                 </p>
             </div>
         </div>
@@ -56,13 +55,27 @@
                     <div>
                         <h3>Pengaturan Kuota</h3>
                         <p>
-                            Tentukan kapasitas pengunjung untuk tanggal ini.
+                            Tentukan kapasitas pengunjung untuk sesi ini.
                         </p>
                     </div>
                 </div>
 
 
-                <form action="{{ route('admin.reguler.update', $slot['date']) }}" method="POST"
+                @if ($errors->any())
+                    <div class="regular-alert regular-alert-error" role="alert">
+                        <span class="material-symbols-rounded">error</span>
+                        <div>
+                            <strong>Periksa kembali pengaturan sesi</strong>
+                            <ul>
+                                @foreach ($errors->all() as $error)
+                                    <li>{{ $error }}</li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    </div>
+                @endif
+
+                <form action="{{ route('admin.reguler.slots.update', ['slotId' => $slot['id']]) }}" method="POST"
                     class="regular-setting-form">
                     @csrf
                     @method('PUT')
@@ -169,7 +182,7 @@
 
                         <small class="regular-form-help">
                             Jam otomatis mengikuti pengaturan sistem dan dapat
-                            disesuaikan oleh admin untuk tanggal ini.
+                            disesuaikan oleh admin untuk sesi ini.
                         </small>
 
                     </div>
@@ -179,7 +192,7 @@
                     <div class="regular-form-group">
 
                         <label for="quota">
-                            Kuota Harian
+                            Kuota Sesi
                             <span class="required">*</span>
                         </label>
 
@@ -216,7 +229,7 @@
                     <div class="regular-form-group">
 
                         <label>
-                            Status Tanggal
+                            Status Sesi
                             <span class="required">*</span>
                         </label>
 
@@ -239,7 +252,7 @@
                                         <strong>Aktif</strong>
                                         <small>
                                             Pengunjung dapat melakukan booking
-                                            pada tanggal ini.
+                                            pada sesi ini.
                                         </small>
                                     </div>
 
@@ -265,7 +278,7 @@
                                         <strong>Nonaktif</strong>
                                         <small>
                                             Pengunjung tidak dapat melakukan
-                                            booking pada tanggal ini.
+                                            booking pada sesi ini.
                                         </small>
                                     </div>
 
@@ -323,7 +336,7 @@
 
                         <div class="regular-info-heading-text">
                             <h3>Ringkasan Kuota</h3>
-                            <p>Informasi penggunaan kuota harian</p>
+                            <p>Informasi penggunaan kuota sesi</p>
                         </div>
                     </div>
 
@@ -389,8 +402,15 @@
 
                         <div class="regular-progress" role="progressbar" aria-label="Penggunaan kuota" aria-valuemin="0"
                             aria-valuemax="100" aria-valuenow="{{ (int) round($percentage) }}">
-                            <div class="regular-progress-bar" style="width: {{ $percentage }}%"></div>
+                            <div class="regular-progress-bar" data-progress="{{ (float) $percentage }}"></div>
                         </div>
+
+                        <script>
+                            const regularProgressBar = document.querySelector('.regular-progress-bar');
+                            if (regularProgressBar) {
+                                regularProgressBar.style.width = `${regularProgressBar.dataset.progress}%`;
+                            }
+                        </script>
 
                         <div class="regular-info-progress-footer">
                             <span>0%</span>

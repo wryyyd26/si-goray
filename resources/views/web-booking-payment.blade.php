@@ -1,51 +1,183 @@
 @extends('layouts.app')
+
 @section('title', 'Pembayaran Booking | SI-GORAY')
+
 @section('content')
 @include('components.navbar')
-<main class="payment-page">
-    <header class="payment-header">
-        <a href="{{ route('home') }}" class="payment-brand"><strong>SI-GORAY</strong></a>
-        <div class="payment-secure">Pembayaran melalui Midtrans</div>
-    </header>
-    <section class="payment-intro">
-        <h1>Selesaikan pembayaranmu</h1>
-        <p>Pastikan informasi booking dan tarif sudah benar sebelum melanjutkan.</p>
-    </section>
-    @if(session('error')) <div class="payment-alert" role="alert">{{ session('error') }}</div> @endif
-    <div class="payment-layout">
-        <section class="order-column">
-            <article class="order-card"><div class="order-card-body">
-                <h2>Ringkasan booking</h2>
-                <p><strong>Booking:</strong> {{ $booking->id }}</p>
-                <p><strong>Jenis:</strong> {{ $booking->jenis_booking }}</p>
-                @if ($booking->jenis_booking === 'REGULER')
-                    <p><strong>Tanggal:</strong> {{ $booking->regularSlot?->tanggal ?? '-' }}</p>
-                    <p><strong>Waktu:</strong> {{ $booking->regularSlot?->jam_mulai ?? '-' }} – {{ $booking->regularSlot?->jam_selesai ?? '-' }}</p>
-                @else
-                    <p><strong>Event:</strong> {{ $booking->eventSchedule?->event?->nama_event ?? 'Event' }}</p>
-                    <p><strong>Tanggal:</strong> {{ $booking->eventSchedule?->tanggal ?? '-' }}</p>
-                @endif
-                <p><strong>Status:</strong> {{ $booking->status_booking }}</p>
-                <div class="order-total"><span>Total sesuai tarif booking</span><strong>Rp {{ number_format($amount, 0, ',', '.') }}</strong></div>
-            </div></article>
+
+<main class="payment-page payment-customer-page">
+    <div class="payment-customer-shell">
+
+        {{-- HEADER --}}
+        <header class="payment-header payment-customer-header">
+            <a href="{{ route('home') }}" class="payment-brand payment-customer-brand">
+                <span class="payment-customer-brand-icon" aria-hidden="true">
+                    <span class="material-symbols-rounded">confirmation_number</span>
+                </span>
+                <span>
+                    <strong>MAJA-TIX</strong>
+                    <small>MAJA-TIX • Reservasi GOR</small>
+                </span>
+            </a>
+
+            <span class="payment-secure payment-customer-secure">
+                <span class="material-symbols-rounded" aria-hidden="true">lock</span>
+                Pembayaran melalui Midtrans
+            </span>
+        </header>
+
+        {{-- INTRO --}}
+        <section class="payment-intro payment-customer-intro" aria-labelledby="payment-customer-title">
+            <span class="payment-customer-eyebrow">PEMBAYARAN BOOKING</span>
+            <h1 id="payment-customer-title">Selesaikan <span>pembayaranmu</span></h1>
+            <p>Periksa ringkasan pesanan, lalu lanjutkan ke Midtrans untuk memilih metode pembayaran.</p>
         </section>
-        <section class="checkout-column">
-            <div class="checkout-card">
-                <h2>Pembayaran aman</h2>
-                <p>Setelah melanjutkan, kamu bisa memilih metode yang tersedia pada jendela Midtrans (termasuk QRIS atau transfer bank jika aktif).</p>
-                <form method="POST" action="{{ route('booking.payment.start', ['booking' => $booking->id]) }}">
-                    @csrf
-                    <button class="payment-button" type="submit">Lanjutkan ke Pembayaran</button>
-                </form>
-        <form method="POST" action="{{ route('booking.payment.sync', ['booking' => $booking->id]) }}">
-            @csrf
-            <button type="submit" class="payment-button">Periksa Status Pembayaran di Midtrans</button>
-        </form>
-                <p>Booking hanya berubah menjadi CONFIRMED setelah pembayaran diverifikasi backend.</p>
-                <p><a href="{{ $draftUrl }}">Kembali dan lihat status tiket</a></p>
+
+        @if (session('error'))
+            <div class="payment-alert payment-customer-alert" role="alert">
+                <span class="material-symbols-rounded" aria-hidden="true">error</span>
+                <span>{{ session('error') }}</span>
             </div>
-        </section>
+        @endif
+
+        <div class="payment-layout payment-customer-layout">
+
+            {{-- KIRI: RINGKASAN BOOKING --}}
+            <section class="order-column" aria-labelledby="payment-order-title">
+                <article class="order-card payment-customer-card">
+                    <div class="order-card-body payment-customer-order-body">
+                        <div class="payment-customer-card-title">
+                            <span class="payment-customer-card-icon" aria-hidden="true">
+                                <span class="material-symbols-rounded">receipt_long</span>
+                            </span>
+                            <div>
+                                <small>DETAIL PESANAN</small>
+                                <h2 id="payment-order-title">Ringkasan Booking</h2>
+                            </div>
+                        </div>
+
+                        <div class="payment-customer-tags">
+                            <span class="payment-customer-tag">
+                                <span class="material-symbols-rounded" aria-hidden="true">event</span>
+                                {{ $booking->jenis_booking }}
+                            </span>
+                            <span class="payment-customer-tag payment-customer-tag-status">
+                                <span class="material-symbols-rounded" aria-hidden="true">info</span>
+                                {{ $booking->status_booking }}
+                            </span>
+                        </div>
+
+                        <div class="payment-customer-facts">
+                            @if ($booking->jenis_booking === 'REGULER')
+                                <div class="payment-customer-fact">
+                                    <span class="payment-customer-fact-icon material-symbols-rounded" aria-hidden="true">calendar_month</span>
+                                    <div>
+                                        <small>Tanggal Kegiatan</small>
+                                        <strong>{{ $booking->regularSlot?->tanggal ?? '-' }}</strong>
+                                    </div>
+                                </div>
+                                <div class="payment-customer-fact">
+                                    <span class="payment-customer-fact-icon material-symbols-rounded" aria-hidden="true">schedule</span>
+                                    <div>
+                                        <small>Waktu Kegiatan</small>
+                                        <strong>{{ $booking->regularSlot?->jam_mulai ?? '-' }} – {{ $booking->regularSlot?->jam_selesai ?? '-' }}</strong>
+                                    </div>
+                                </div>
+                            @else
+                                <div class="payment-customer-fact">
+                                    <span class="payment-customer-fact-icon material-symbols-rounded" aria-hidden="true">celebration</span>
+                                    <div>
+                                        <small>Nama Event</small>
+                                        <strong>{{ $booking->eventSchedule?->event?->nama_event ?? 'Event' }}</strong>
+                                    </div>
+                                </div>
+                                <div class="payment-customer-fact">
+                                    <span class="payment-customer-fact-icon material-symbols-rounded" aria-hidden="true">calendar_month</span>
+                                    <div>
+                                        <small>Tanggal Event</small>
+                                        <strong>{{ $booking->eventSchedule?->tanggal ?? '-' }}</strong>
+                                    </div>
+                                </div>
+                            @endif
+                        </div>
+
+                        {{-- ID hanya muncul saat pengguna membuka detail. --}}
+                        <details class="payment-customer-details">
+                            <summary>
+                                <span>
+                                    <span class="material-symbols-rounded" aria-hidden="true">info</span>
+                                    Lihat Detail Booking
+                                </span>
+                                <span class="material-symbols-rounded payment-customer-chevron" aria-hidden="true">keyboard_arrow_down</span>
+                            </summary>
+                            <div class="payment-customer-details-body">
+                                <span>ID Booking</span>
+                                <strong>{{ $booking->id }}</strong>
+                            </div>
+                        </details>
+
+                        <div class="order-total payment-customer-total">
+                            <span>Total pembayaran</span>
+                            <strong>Rp {{ number_format($amount, 0, ',', '.') }}</strong>
+                        </div>
+                    </div>
+                </article>
+            </section>
+
+            {{-- KANAN: AKSI PEMBAYARAN --}}
+            <section class="checkout-column" aria-labelledby="payment-checkout-title">
+                <div class="checkout-card payment-customer-card payment-customer-checkout">
+                    <div class="payment-customer-card-title">
+                        <span class="payment-customer-card-icon" aria-hidden="true">
+                            <span class="material-symbols-rounded">verified_user</span>
+                        </span>
+                        <div>
+                            <small>TRANSAKSI AMAN</small>
+                            <h2 id="payment-checkout-title">Pembayaran Aman</h2>
+                        </div>
+                    </div>
+
+                    <p class="payment-customer-description">
+                        Pilih metode pembayaran di jendela Midtrans setelah melanjutkan. QRIS dan transfer bank dapat digunakan jika tersedia pada akun merchant.
+                    </p>
+
+                    <div class="payment-customer-method-note">
+                        <span class="material-symbols-rounded" aria-hidden="true">account_balance_wallet</span>
+                        <span>Metode pembayaran dipilih langsung melalui Midtrans.</span>
+                    </div>
+
+                    {{-- Route, method, dan CSRF dipertahankan dari Blade lama. --}}
+                    <form method="POST" action="{{ route('booking.payment.start', ['booking' => $booking->id]) }}">
+                        @csrf
+                        <button class="payment-button payment-customer-pay-button" type="submit">
+                            <span class="material-symbols-rounded" aria-hidden="true">payments</span>
+                            Lanjutkan ke Pembayaran
+                            <span class="material-symbols-rounded" aria-hidden="true">arrow_forward</span>
+                        </button>
+                    </form>
+
+                    <form method="POST" action="{{ route('booking.payment.sync', ['booking' => $booking->id]) }}">
+                        @csrf
+                        <button type="submit" class="payment-button payment-customer-sync-button">
+                            <span class="material-symbols-rounded" aria-hidden="true">sync</span>
+                            Periksa Status Pembayaran
+                        </button>
+                    </form>
+
+                    <div class="payment-customer-security-note">
+                        <span class="material-symbols-rounded" aria-hidden="true">shield</span>
+                        <p>Booking hanya menjadi <strong>CONFIRMED</strong> setelah pembayaran diverifikasi oleh backend.</p>
+                    </div>
+                </div>
+
+                <a href="{{ $draftUrl }}" class="payment-customer-back">
+                    <span class="material-symbols-rounded" aria-hidden="true">arrow_back</span>
+                    Kembali dan lihat status tiket
+                </a>
+            </section>
+        </div>
     </div>
 </main>
+
 @include('components.footer')
 @endsection

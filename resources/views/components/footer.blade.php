@@ -33,15 +33,29 @@
             </div>
         </div>
 
-        <!-- Kolum 2: Kontak -->
-        <div class="footer-col">
-            <h3>Kontak Kami</h3>
-            <ul class="contact-list">
-                <li><span class="material-symbols-outlined">mail</span> Email: sigoray@gmail.com</li>
-                <li><span class="material-symbols-outlined">call</span> Telephone: (0321) 08xxxxxx</li>
-                <li><span class="material-symbols-outlined">chat</span> Whatsapp: 08xxxxxx</li>
-            </ul>
-        </div>
+      
+<!-- Kolom 2: Kontak -->
+<div class="footer-col">
+    <h3>Kontak Kami</h3>
+
+    <ul class="contact-list">
+        <li>
+            <i class="bi bi-envelope-fill"></i>
+            <span>Email: majatix@gmail.com</span>
+        </li>
+
+        <li>
+            <i class="bi bi-telephone-fill"></i>
+            <span>Telephone: (0321) 08xxxxxx</span>
+        </li>
+
+        <li>
+            <i class="bi bi-whatsapp"></i>
+            <span>WhatsApp: 08xxxxxx</span>
+        </li>
+    </ul>
+</div>
+
 
         <!-- Kolum 3: Alamat -->
         <div class="footer-col">
@@ -79,6 +93,6 @@
         </div>
 
         <div class="footer-bottom">
-            <p>Copyright sigoray.go.id 2026</p>
+            <p>Copyright majatix.go.id 2026</p>
         </div>
 </footer>

@@ -6,6 +6,7 @@ use App\Models\Booking;
 use App\Models\PaymentGatewayCallback;
 use App\Models\PaymentTransaction;
 use App\Models\QrTicket;
+use App\Support\PaymentMethodFormatter;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Midtrans\Config;
@@ -161,12 +162,16 @@ class MidtransCallbackService
             default => null,
         };
 
+        $resolvedMethod = PaymentMethodFormatter::extractFromGateway($gateway)
+            ?? PaymentMethodFormatter::extractFromGateway($payload);
+
         return DB::transaction(function () use (
             $orderId,
             $payload,
             $gatewayAmount,
             $status,
-            $nextStatus
+            $nextStatus,
+            $resolvedMethod
         ): array {
             $payment = PaymentTransaction::query()
                 ->where('kode_bayar', $orderId)
@@ -205,6 +210,14 @@ class MidtransCallbackService
              * booking lama yang sudah SUCCESS tetapi belum memiliki QR.
              */
             if ($payment->status_pembayaran === $nextStatus) {
+                if (
+                    $resolvedMethod !== null
+                    && PaymentMethodFormatter::isGeneric($payment->metode_pembayaran)
+                ) {
+                    $payment->metode_pembayaran = $resolvedMethod;
+                    $payment->save();
+                }
+
                 if ($nextStatus === 'SUCCESS') {
                     $booking = Booking::query()
                         ->whereKey($payment->booking_id)
@@ -252,6 +265,14 @@ class MidtransCallbackService
              * tidak dikenal tidak mengonfirmasi booking.
              */
             if ($nextStatus === null) {
+                if (
+                    $resolvedMethod !== null
+                    && $payment->metode_pembayaran !== $resolvedMethod
+                ) {
+                    $payment->metode_pembayaran = $resolvedMethod;
+                    $payment->save();
+                }
+
                 return [
                     'status' => 'PENDING',
                     'updated' => false,
@@ -281,6 +302,9 @@ class MidtransCallbackService
              * database yang sama dengan penerbitan QR.
              */
             $payment->status_pembayaran = $nextStatus;
+            if ($resolvedMethod !== null) {
+                $payment->metode_pembayaran = $resolvedMethod;
+            }
             $payment->save();
 
             if ($nextStatus === 'SUCCESS') {

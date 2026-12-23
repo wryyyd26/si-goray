@@ -27,7 +27,14 @@
         href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400,0,0">
 
     {{-- Chart.js --}}
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js" defer></script>
+
+    {{-- Cegah FOUC Dark Mode sebelum CSS/JS dimuat --}}
+    <script>
+        if (localStorage.getItem('sigoray-theme') === 'dark') {
+            document.documentElement.classList.add('dark');
+        }
+    </script>
 
     {{-- Vite Assets --}}
     @vite(['resources/css/admin.css', 'resources/js/admin.js'])
@@ -38,6 +45,12 @@
 
 
 <body>
+
+    <script>
+        if (localStorage.getItem('sigoray-theme') === 'dark') {
+            document.body.classList.add('dark');
+        }
+    </script>
 
     <div class="admin-wrapper">
 
@@ -56,7 +69,7 @@
                 </a>
 
                 {{-- Mobile close --}}
-                <button class="sidebar-close" id="sidebarClose" type="button">
+                <button class="sidebar-close" id="sidebarClose" type="button" aria-label="Tutup menu navigasi">
                     <span class="material-symbols-rounded">
                         close
                     </span>
@@ -144,7 +157,7 @@
                 </a>
 
                 {{-- Kelola Petugas Gerbang --}}
-                <a href="#"
+                <a href="{{ route('admin.petugas-gerbang.index') }}"
                     class="menu-item {{ request()->routeIs('admin.petugas-gerbang.*') ? 'active' : '' }}">
 
                     <span class="material-symbols-rounded">
@@ -178,16 +191,15 @@
                 </a>
             </nav>
 
-            {{-- SIDEBAR FOOTER --}}
             <div class="sidebar-footer">
-                <a href="#" class="menu-item logout">
-                    <span class="material-symbols-rounded">
-                        logout
-                    </span>
-                    <span>KELUAR</span>
-                </a>
+                <form method="POST" action="{{ route('admin.logout') }}" class="sidebar-logout-form">
+                    @csrf
+                    <button type="submit" class="menu-item logout">
+                        <span class="material-symbols-rounded" aria-hidden="true">logout</span>
+                        <span>KELUAR</span>
+                    </button>
+                </form>
             </div>
-
         </aside>
 
 
@@ -205,7 +217,8 @@
                 <div class="topbar-left">
 
                     {{-- Mobile menu --}}
-                    <button class="icon-button mobile-menu-button" id="sidebarToggle" type="button">
+                    <button class="icon-button mobile-menu-button" id="sidebarToggle" type="button"
+                        aria-label="Buka menu navigasi">
 
                         <span class="material-symbols-rounded">
                             menu
@@ -243,12 +256,11 @@
                         data-feed-url="{{ route('admin.notifications.feed') }}"
                         data-read-url="{{ route('admin.notifications.read', ['notification' => '__ID__']) }}"
                         data-read-all-url="{{ route('admin.notifications.read-all') }}"
-                        data-see-all-url="{{ route('admin.notifications.index') }}"
-                        data-csrf="{{ csrf_token() }}">
+                        data-see-all-url="{{ route('admin.notifications.index') }}" data-csrf="{{ csrf_token() }}">
 
                         <button class="icon-button notification-button" id="notificationToggle" type="button"
-                            title="Notifikasi" aria-label="Buka notifikasi" aria-haspopup="true" aria-expanded="false"
-                            aria-controls="notificationDropdown">
+                            title="Notifikasi" aria-label="Buka notifikasi" aria-haspopup="true"
+                            aria-expanded="false" aria-controls="notificationDropdown">
 
                             <span class="material-symbols-rounded">notifications</span>
 
@@ -256,8 +268,8 @@
                         </button>
 
                         {{-- Dropdown Notifikasi --}}
-                        <section class="notification-dropdown" id="notificationDropdown" aria-label="Daftar notifikasi"
-                            hidden>
+                        <section class="notification-dropdown" id="notificationDropdown"
+                            aria-label="Daftar notifikasi" hidden>
 
                             <div class="notification-header">
                                 <div>
@@ -283,7 +295,8 @@
                     </div>
 
                     {{-- Theme --}}
-                    <button class="icon-button" id="themeToggle" type="button" title="Ganti tema">
+                    <button class="icon-button" id="themeToggle" type="button" title="Ganti tema"
+                        aria-label="Ganti tema terang atau gelap">
                         <span class="material-symbols-rounded" id="themeIcon">
                             dark_mode
                         </span>
@@ -295,24 +308,16 @@
 
 
                     {{-- Admin Profile --}}
+                    @php
+                        $adminUsername = (string) session('sigoray_admin_username', 'Admin');
+                        $adminInitial = mb_strtoupper(mb_substr($adminUsername, 0, 1));
+                    @endphp
                     <div class="admin-profile">
-
-                        <div class="admin-avatar">
-                            A
-                        </div>
-
+                        <div class="admin-avatar">{{ $adminInitial }}</div>
                         <div class="admin-info">
-
-                            <strong>
-                                Admin
-                            </strong>
-
-                            <span>
-                                Administrator
-                            </span>
-
+                            <strong>{{ $adminUsername }}</strong>
+                            <span>Administrator</span>
                         </div>
-
                     </div>
 
                 </div>
@@ -323,7 +328,8 @@
             {{-- GLOBAL SEARCH PANEL --}}
             <div class="global-search-overlay" id="globalSearchOverlay" aria-hidden="true">
                 <section class="global-search-panel" id="globalSearchPanel" role="dialog" aria-modal="true"
-                    aria-labelledby="globalSearchTitle" aria-hidden="true" tabindex="-1">
+                    aria-labelledby="globalSearchTitle" aria-hidden="true" tabindex="-1"
+                    data-search-url="{{ route('admin.search') }}">
                     <div class="global-search-header">
                         <div class="global-search-heading">
                             <div class="global-search-heading-icon">
@@ -332,7 +338,7 @@
 
                             <div>
                                 <h2 id="globalSearchTitle">Pencarian Global</h2>
-                                <p>Cari informasi di panel admin SI-GORAY</p>
+                                <p>Cari informasi di panel admin MAJA-TIX</p>
                             </div>
                         </div>
 
@@ -346,7 +352,7 @@
                         <span class="material-symbols-rounded">search</span>
 
                         <input type="search" id="globalSearchInput" name="q"
-                            placeholder="Cari event, kode pemesanan, tiket reguler..."
+                            placeholder="Cari event, kode bayar, pemesanan, user, petugas, atau menu..."
                             aria-label="Kata kunci pencarian" maxlength="100">
 
                         <button type="button" id="globalSearchClear" class="global-search-clear"
@@ -367,8 +373,8 @@
                             <h3>Cari informasi dengan cepat</h3>
 
                             <p>
-                                Masukkan nama event, kode pemesanan, atau informasi
-                                tiket yang ingin kamu temukan.
+                                Ketik minimal 2 karakter untuk mencari event, kode bayar,
+                                pemesanan, slot reguler, pengguna, petugas, atau menu admin.
                             </p>
                         </div>
                     </div>
@@ -377,12 +383,15 @@
                         <span>
                             <kbd>↑</kbd>
                             <kbd>↓</kbd>
-                            untuk navigasi
+                            navigasi
+                            &middot;
+                            <kbd>↵</kbd>
+                            buka
                         </span>
 
                         <span>
                             <kbd>ESC</kbd>
-                            untuk menutup
+                            tutup
                         </span>
                     </div>
                 </section>

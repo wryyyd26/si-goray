@@ -135,7 +135,7 @@
                     <div>
                         <strong>User Terdaftar</strong>
                         <p>
-                            Pengguna telah terdaftar pada sistem SI-GORAY.
+                            Pengguna telah terdaftar pada sistem MAJA-TIX.
                         </p>
                     </div>
 

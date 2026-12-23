@@ -18,12 +18,19 @@
                 Tambah Event
             </a>
         </div>
-
         {{-- Notifikasi sukses --}}
         @if (session('success'))
             <div class="event-alert-success">
                 <span class="material-symbols-rounded">check_circle</span>
                 <div>{{ session('success') }}</div>
+            </div>
+        @endif
+
+        {{-- Notifikasi gagal (misalnya hapus event yang sudah ada booking) --}}
+        @if (session('error'))
+            <div class="event-alert-error">
+                <span class="material-symbols-rounded">error</span>
+                <div>{{ session('error') }}</div>
             </div>
         @endif
 
@@ -101,6 +108,113 @@
             </div>
         </div>
 
+
+        {{-- =========================================
+    FILTER KATEGORI EVENT
+========================================== --}}
+
+        @php
+            $activeCategory = request('category', '');
+
+            $categories = [
+                '' => [
+                    'label' => 'Semua',
+                    'icon' => 'apps',
+                ],
+                'sport' => [
+                    'label' => 'Sport',
+                    'icon' => 'sports_soccer',
+                ],
+                'seni' => [
+                    'label' => 'Seni',
+                    'icon' => 'palette',
+                ],
+                'hiburan' => [
+                    'label' => 'Hiburan',
+                    'icon' => 'celebration',
+                ],
+                'event' => [
+                    'label' => 'Event',
+                    'icon' => 'calendar_month',
+                ],
+            ];
+
+            $eventCollection = collect($events);
+        @endphp
+
+        <div class="event-category-tabs">
+
+            @foreach ($categories as $value => $category)
+                @php
+                    $isActive = $activeCategory === $value;
+
+                    $count =
+                        $value === ''
+                            ? $totalEvents
+                            : $categoryCounts[$value] ?? $eventCollection->where('category', $value)->count();
+                @endphp
+
+                <a href="{{ route(
+                    'admin.events.index',
+                    array_filter(
+                        [
+                            'category' => $value,
+                            'search' => $search,
+                        ],
+                        fn($item) => $item !== null && $item !== '',
+                    ),
+                ) }}"
+                    class="event-category-tab {{ $isActive ? 'is-active' : '' }}"
+                    @if ($isActive) aria-current="page" @endif>
+
+                    <span class="material-symbols-rounded event-category-tab-icon">
+                        {{ $category['icon'] }}
+                    </span>
+
+                    <span class="event-category-tab-label">
+                        {{ $category['label'] }}
+                    </span>
+
+                    <span class="event-category-tab-count">
+                        {{ $count }}
+                    </span>
+
+                </a>
+            @endforeach
+
+        </div>
+
+
+        {{-- Pagination: gunakan paginator backend jika tersedia. --}}
+        @php
+            if ($events instanceof \Illuminate\Pagination\LengthAwarePaginator) {
+                $eventPages = $events->withQueryString();
+            } else {
+                $perPage = 5;
+                $page = max(
+                    1,
+                    min(
+                        \Illuminate\Pagination\Paginator::resolveCurrentPage(),
+                        (int) ceil($eventCollection->count() / $perPage) ?: 1,
+                    ),
+                );
+                $eventPages = new \Illuminate\Pagination\LengthAwarePaginator(
+                    $eventCollection->forPage($page, $perPage)->values(),
+                    $eventCollection->count(),
+                    $perPage,
+                    $page,
+                    ['path' => request()->url(), 'query' => request()->except('page')],
+                );
+            }
+            $currentPage = $eventPages->currentPage();
+            $lastPage = $eventPages->lastPage();
+            $pageNumbers = collect([1, $currentPage - 1, $currentPage, $currentPage + 1, $lastPage])
+                ->filter(fn($page) => $page >= 1 && $page <= $lastPage)
+                ->unique()
+                ->sort()
+                ->values();
+        @endphp
+
         {{-- Daftar event --}}
         <div class="event-list-card">
 
@@ -111,19 +225,40 @@
                 </div>
 
                 <form method="GET" action="{{ route('admin.events.index') }}" class="event-search-form">
+
+                    {{-- Pertahankan kategori aktif --}}
+                    <input type="hidden" name="category" value="{{ request('category', '') }}">
+
+                    {{-- Input pencarian --}}
                     <input type="search" name="search" value="{{ $search }}"
                         placeholder="Cari nama atau deskripsi event..." aria-label="Cari event">
 
-                    <button type="submit" class="event-btn event-btn-secondary">
-                        <span class="material-symbols-rounded">search</span>
-                        Cari
-                    </button>
+                    {{-- Tombol pencarian --}}
+                    <div class="event-search-actions">
 
-                    @if ($search !== '')
-                        <a href="{{ route('admin.events.index') }}" class="event-btn event-btn-secondary">
-                            Reset
-                        </a>
-                    @endif
+                        <button type="submit" class="event-btn event-btn-secondary">
+
+                            <span class="material-symbols-rounded">
+                                search
+                            </span>
+
+                            Cari
+                        </button>
+
+                        @if ($search !== '' || request()->filled('category'))
+                            <a href="{{ route(
+                                'admin.events.index',
+                                array_filter([
+                                    'category' => request('category'),
+                                ]),
+                            ) }}"
+                                class="event-btn event-btn-secondary">
+                                Reset
+                            </a>
+                        @endif
+
+                    </div>
+
                 </form>
             </div>
 
@@ -133,6 +268,7 @@
                         <tr>
                             <th>No.</th>
                             <th>Event</th>
+                            <th>Kategori</th>
                             <th>Jadwal</th>
                             <th>Tarif</th>
                             <th>Kuota Tiket</th>
@@ -143,10 +279,10 @@
                     </thead>
 
                     <tbody>
-                        @forelse ($events as $event)
+                        @forelse ($eventPages as $event)
                             <tr>
                                 {{-- Nomor --}}
-                                <td>{{ $loop->iteration }}</td>
+                                <td>{{ $eventPages->firstItem() + $loop->index }}</td>
 
                                 {{-- Informasi event --}}
                                 <td>
@@ -169,6 +305,33 @@
                                             </p>
                                         </div>
                                     </div>
+                                </td>
+
+                                {{-- Kategori Event --}}
+                                <td>
+                                    @php
+                                        $category = $event['category'] ?? '';
+
+                                        $categoryLabel = match ($category) {
+                                            'sport' => 'Sport',
+                                            'seni' => 'Seni',
+                                            'hiburan' => 'Hiburan',
+                                            'event' => 'Event',
+                                            default => 'Belum dikategorikan',
+                                        };
+
+                                        $categoryClass = match ($category) {
+                                            'sport' => 'event-category-sport',
+                                            'seni' => 'event-category-seni',
+                                            'hiburan' => 'event-category-hiburan',
+                                            'event' => 'event-category-general',
+                                            default => 'event-category-unknown',
+                                        };
+                                    @endphp
+
+                                    <span class="event-category {{ $categoryClass }}">
+                                        {{ $categoryLabel }}
+                                    </span>
                                 </td>
 
                                 {{-- Jadwal --}}
@@ -259,27 +422,23 @@
                                             Atur
                                         </a>
 
-<div class="event-delete-form">
-    <button
-        type="button"
-        class="event-action-delete"
-        aria-label="Hapus event {{ $event['name'] }} - belum tersedia"
-        title="Penghapusan event belum tersedia"
-        aria-disabled="true"
-        onclick="return false;"
-        style="cursor: not-allowed;"
-    >
-        <span class="material-symbols-rounded">delete</span>
-        Hapus
-    </button>
-</div>
-
+                                        <form method="POST" action="{{ route('admin.events.destroy', $event['id']) }}"
+                                            class="event-delete-form js-event-delete-form"
+                                            data-event-name="{{ $event['name'] }}">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="event-action-delete"
+                                                aria-label="Hapus event {{ $event['name'] }}" title="Hapus event">
+                                                <span class="material-symbols-rounded">delete</span>
+                                                Hapus
+                                            </button>
+                                        </form>
                                     </div>
                                 </td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="8" class="event-empty-cell">
+                                <td colspan="9" class="event-empty-cell">
                                     <div class="event-empty-state">
                                         <div class="event-empty-icon">
                                             <span class="material-symbols-rounded">
@@ -315,27 +474,89 @@
             </div>
 
 
-            {{-- Footer tabel --}}
+            {{-- Footer tabel dan pagination --}}
             <div class="event-list-footer">
                 <div class="event-list-footer-info">
-                    <span class="event-list-footer-label">Data event</span>
+                    <span class="event-list-footer-label">Data Event</span>
                     <span class="event-list-footer-count">
                         Menampilkan
-                        <strong>{{ count($events) }}</strong>
-                        dari
-                        <strong>{{ $totalEvents }}</strong>
-                        event
+                        <strong>{{ $eventPages->firstItem() ?? 0 }}–{{ $eventPages->lastItem() ?? 0 }}</strong>
+                        dari <strong>{{ $eventPages->total() }}</strong> event
                     </span>
                 </div>
 
-                <div class="event-preview-label">
-                    <span class="material-symbols-rounded">science</span>
-                    <span>Mode preview</span>
-                    <span class="event-preview-separator">•</span>
-                    <span>Dummy data</span>
-                </div>
+                <nav class="event-pagination" aria-label="Navigasi halaman event">
+                    @if ($eventPages->onFirstPage())
+                        <span class="event-page-link is-disabled" aria-disabled="true" aria-label="Halaman sebelumnya">
+                            <span class="material-symbols-rounded" aria-hidden="true">chevron_left</span>
+                        </span>
+                    @else
+                        <a class="event-page-link" href="{{ $eventPages->previousPageUrl() }}" rel="prev"
+                            aria-label="Halaman sebelumnya">
+                            <span class="material-symbols-rounded" aria-hidden="true">chevron_left</span>
+                        </a>
+                    @endif
+
+                    @foreach ($pageNumbers as $number)
+                        @if (!$loop->first && $number - $pageNumbers[$loop->index - 1] > 1)
+                            <span class="event-page-ellipsis" aria-hidden="true">…</span>
+                        @endif
+                        @if ($number === $currentPage)
+                            <span class="event-page-link is-active" aria-current="page"
+                                aria-label="Halaman {{ $number }}">{{ $number }}</span>
+                        @else
+                            <a class="event-page-link" href="{{ $eventPages->url($number) }}"
+                                aria-label="Halaman {{ $number }}">{{ $number }}</a>
+                        @endif
+                    @endforeach
+
+                    @if ($eventPages->hasMorePages())
+                        <a class="event-page-link" href="{{ $eventPages->nextPageUrl() }}" rel="next"
+                            aria-label="Halaman berikutnya">
+                            <span class="material-symbols-rounded" aria-hidden="true">chevron_right</span>
+                        </a>
+                    @else
+                        <span class="event-page-link is-disabled" aria-disabled="true" aria-label="Halaman berikutnya">
+                            <span class="material-symbols-rounded" aria-hidden="true">chevron_right</span>
+                        </span>
+                    @endif
+                </nav>
             </div>
 
+        </div>
+    </div>
+
+    {{-- Modal konfirmasi hapus event --}}
+    <div class="event-modal" id="eventDeleteModal" hidden role="dialog" aria-modal="true"
+        aria-labelledby="eventDeleteTitle" aria-describedby="eventDeleteDesc">
+        <div class="event-modal-backdrop" data-event-delete-cancel></div>
+
+        <div class="event-modal-box">
+            <div class="event-modal-icon">
+                <span class="material-symbols-rounded">delete_forever</span>
+            </div>
+
+            <h3 id="eventDeleteTitle">Hapus Event?</h3>
+
+            <p id="eventDeleteDesc">
+                Event <strong data-event-delete-name></strong> beserta jadwal, tarif,
+                dan posternya akan dihapus permanen.
+            </p>
+
+            <div class="event-modal-note">
+                <span class="material-symbols-rounded">info</span>
+                <span>Event yang sudah memiliki booking tidak dapat dihapus.</span>
+            </div>
+
+            <div class="event-modal-actions">
+                <button type="button" class="event-modal-btn event-modal-btn-cancel" data-event-delete-cancel>
+                    Batal
+                </button>
+                <button type="button" class="event-modal-btn event-modal-btn-danger" data-event-delete-confirm>
+                    <span class="material-symbols-rounded">delete</span>
+                    <span data-event-delete-label>Ya, Hapus</span>
+                </button>
+            </div>
         </div>
     </div>
 @endsection

@@ -1,293 +1,460 @@
 
-import * as THREE from 'three';
+/**
+ * ============================================================
+ * SI-GORAY / MAJA-TIX
+ * GOR 3D & AUGMENTED REALITY
+ * ============================================================
+ *
+ * Mendukung:
+ * - Viewer 3D interaktif
+ * - Android Scene Viewer
+ * - WebXR pada browser kompatibel
+ * - Apple AR Quick Look
+ * - Panduan deteksi permukaan datar
+ * - Reset kamera 3D
+ * - Status loading dan error
+ *
+ * CATATAN:
+ * Aktivasi AR menggunakan tombol bawaan model-viewer.
+ * Jangan tambahkan event click yang memanggil activateAR().
+ * ============================================================
+ */
 
-import { OrbitControls } from
-    'three/addons/controls/OrbitControls.js';
+document.addEventListener('DOMContentLoaded', () => {
+    'use strict';
 
-import { GLTFLoader } from
-    'three/addons/loaders/GLTFLoader.js';
+    // ========================================================
+    // 1. ELEMEN HALAMAN
+    // ========================================================
 
-import { ARButton } from
-    'three/addons/webxr/ARButton.js';
+    const viewer = document.getElementById('gor-ar-model');
 
-const container = document.getElementById('gor-3d-viewer');
-const loading = document.getElementById('gor-ar-loading');
-const status = document.getElementById('gor-ar-status');
-const resetButton = document.getElementById('gor-reset-view');
-const arContainer = document.getElementById('gor-ar-button-container');
+    const container = document.getElementById('gor-3d-viewer');
 
-const modelUrl = container.dataset.modelUrl;
+    const loading = document.getElementById('gor-ar-loading');
 
-// SCENE
-const scene = new THREE.Scene();
-scene.background = new THREE.Color('#e9f3fb');
+    const status = document.getElementById('gor-ar-status');
 
-// CAMERA
-const camera = new THREE.PerspectiveCamera(
-    45,
-    1,
-    0.01,
-    1000
-);
+    const resetButton = document.getElementById('gor-reset-view');
 
-camera.position.set(4, 3, 5);
+    const launchButton = document.getElementById('gor-ar-launch');
 
-// RENDERER
-const renderer = new THREE.WebGLRenderer({
-    antialias: true,
-    alpha: true
-});
+    const surfaceGuide = document.getElementById(
+        'gor-ar-surface-guide'
+    );
 
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.xr.enabled = true;
+    // ========================================================
+    // 2. VALIDASI ELEMEN
+    // ========================================================
 
-container.appendChild(renderer.domElement);
-
-// LIGHTS
-scene.add(new THREE.HemisphereLight(0xffffff, 0x9bb6ce, 2));
-
-const sunlight = new THREE.DirectionalLight(0xffffff, 2);
-sunlight.position.set(5, 10, 7);
-scene.add(sunlight);
-
-// CONTROLS
-const controls = new OrbitControls(camera, renderer.domElement);
-
-controls.enableDamping = true;
-controls.dampingFactor = 0.06;
-controls.minDistance = 1;
-controls.maxDistance = 50;
-
-const defaultCamera = new THREE.Vector3(4, 3, 5);
-
-// GROUND FOR 3D VIEWER
-const grid = new THREE.GridHelper(10, 20, 0xc4d5e5, 0xdce8f2);
-grid.position.y = -0.02;
-scene.add(grid);
-
-// MODEL GROUP
-const modelGroup = new THREE.Group();
-scene.add(modelGroup);
-
-let modelLoaded = false;
-
-// LOAD GLB
-const loader = new GLTFLoader();
-
-loader.load(
-    modelUrl,
-
-    function (gltf) {
-        const model = gltf.scene;
-
-        const box = new THREE.Box3().setFromObject(model);
-        const size = box.getSize(new THREE.Vector3());
-        const center = box.getCenter(new THREE.Vector3());
-
-        const maxDimension = Math.max(
-            size.x,
-            size.y,
-            size.z
+    if (!viewer || !container) {
+        console.error(
+            '[SI-GORAY AR] Elemen model-viewer tidak ditemukan.'
         );
 
-        if (!Number.isFinite(maxDimension) || maxDimension <= 0) {
-            loading.textContent = 'Model GLB tidak memiliki ukuran yang valid.';
+        return;
+    }
+
+    // ========================================================
+    // 3. KONFIGURASI
+    // ========================================================
+
+    const DEFAULT_ORBIT = '35deg 65deg auto';
+
+    const DEFAULT_TARGET = 'auto auto auto';
+
+    const DEFAULT_FOV = 'auto';
+
+    let modelLoaded = false;
+
+    let arState = 'not-presenting';
+
+    // ========================================================
+    // 4. HELPER STATUS
+    // ========================================================
+
+    function setStatus(message) {
+        if (status) {
+            status.textContent = message;
+        }
+    }
+
+    function showLoading(message) {
+        if (!loading) return;
+
+        loading.textContent = message;
+        loading.hidden = false;
+        loading.style.display = 'grid';
+    }
+
+    function hideLoading() {
+        if (!loading) return;
+
+        loading.hidden = true;
+        loading.style.display = 'none';
+    }
+
+    // ========================================================
+    // 5. PANDUAN PENEMPATAN AR
+    // ========================================================
+
+    function updateARState(state) {
+        arState = state;
+
+        const sessionStarted = state === 'session-started';
+
+        const objectPlaced = state === 'object-placed';
+
+        container.classList.toggle(
+            'is-ar-session',
+            sessionStarted
+        );
+
+        container.classList.toggle(
+            'is-ar-placed',
+            objectPlaced
+        );
+
+        if (surfaceGuide) {
+            surfaceGuide.hidden = !sessionStarted;
+
+            surfaceGuide.setAttribute(
+                'aria-hidden',
+                String(!sessionStarted)
+            );
+        }
+    }
+
+    // ========================================================
+    // 6. STATUS KOMPATIBILITAS
+    // ========================================================
+
+    function checkARSupport() {
+        const supported = Boolean(viewer.canActivateAR);
+
+        console.info(
+            '[SI-GORAY AR] Can activate AR:',
+            supported
+        );
+
+        console.info(
+            '[SI-GORAY AR] Secure context:',
+            window.isSecureContext
+        );
+
+        console.info(
+            '[SI-GORAY AR] Model URL:',
+            viewer.getAttribute('src')
+        );
+
+        // Tombol yang menggunakan slot="ar-button"
+        // akan ditangani oleh model-viewer.
+        //
+        // Jangan menambahkan listener activateAR()
+        // atau memaksa tombol enabled di sini.
+
+        return supported;
+    }
+
+    // ========================================================
+    // 7. MODEL BERHASIL DIMUAT
+    // ========================================================
+
+    viewer.addEventListener('load', () => {
+        modelLoaded = true;
+
+        hideLoading();
+
+        console.info(
+            '[SI-GORAY AR] Model GLB berhasil dimuat.'
+        );
+
+        const supported = checkARSupport();
+
+        if (supported) {
+            setStatus(
+                'Model GOR siap. Tekan tombol Lihat dalam AR, ' +
+                'kemudian arahkan kamera HP ke meja atau lantai.'
+            );
+        } else {
+            setStatus(
+                'Model GOR berhasil dimuat. ' +
+                'Kamu dapat memutar dan memperbesar model. ' +
+                'AR hanya tersedia pada perangkat dan ' +
+                'browser yang kompatibel.'
+            );
+        }
+    });
+
+    // ========================================================
+    // 8. GAGAL MEMUAT MODEL
+    // ========================================================
+
+    viewer.addEventListener('error', (event) => {
+        modelLoaded = false;
+
+        console.error(
+            '[SI-GORAY AR] Gagal memuat model:',
+            event.detail
+        );
+
+        showLoading(
+            'Model GOR gagal dimuat. ' +
+            'Periksa file denah-gor.glb.'
+        );
+
+        setStatus(
+            'Model 3D tidak dapat ditampilkan. ' +
+            'Pastikan /models/denah-gor.glb tersedia ' +
+            'dan dapat dibuka dari HP.'
+        );
+    });
+
+    // ========================================================
+    // 9. PERUBAHAN STATUS AR
+    // ========================================================
+
+    viewer.addEventListener('ar-status', (event) => {
+        const state = event.detail?.status;
+
+        console.info(
+            '[SI-GORAY AR] AR status:',
+            state
+        );
+
+        updateARState(state);
+
+        switch (state) {
+            case 'session-started':
+                setStatus(
+                    'Kamera AR aktif. Arahkan HP ke permukaan ' +
+                    'datar yang terang, seperti meja atau lantai. ' +
+                    'Gerakkan HP perlahan.'
+                );
+                break;
+
+            case 'object-placed':
+                setStatus(
+                    'Miniatur GOR berhasil ditempatkan. ' +
+                    'Sekarang kamu dapat melihat bangunan ' +
+                    'dari berbagai arah.'
+                );
+                break;
+
+            case 'failed':
+                setStatus(
+                    'AR gagal dijalankan. Periksa koneksi HTTPS, ' +
+                    'dukungan AR pada perangkat, dan URL model GLB.'
+                );
+                break;
+
+            case 'not-presenting':
+                setStatus(
+                    'Mode 3D aktif. Geser untuk memutar model ' +
+                    'atau cubit untuk memperbesar.'
+                );
+                break;
+
+            default:
+                break;
+        }
+    });
+
+    // ========================================================
+    // 10. PEMANTAUAN PELACAKAN PERMUKAAN
+    // ========================================================
+
+    viewer.addEventListener('ar-tracking', (event) => {
+        const tracking = event.detail?.status;
+
+        console.info(
+            '[SI-GORAY AR] Tracking status:',
+            tracking
+        );
+
+        if (tracking === 'not-tracking') {
+            setStatus(
+                'Pelacakan belum stabil. Pastikan permukaan ' +
+                'cukup terang, memiliki tekstur, dan gerakkan ' +
+                'HP secara perlahan.'
+            );
+        }
+
+        if (tracking === 'tracking' &&
+            arState === 'session-started') {
+            setStatus(
+                'Pelacakan aktif. Arahkan kamera ke permukaan ' +
+                'datar dan ikuti petunjuk penempatan model.'
+            );
+        }
+    });
+
+    // ========================================================
+    // 11. RESET KAMERA 3D
+    // ========================================================
+
+    function resetCamera() {
+        if (arState === 'session-started' ||
+            arState === 'object-placed') {
+            setStatus(
+                'Keluar dari mode AR terlebih dahulu ' +
+                'untuk mereset tampilan 3D.'
+            );
+
             return;
         }
 
-        // NORMALISASI UKURAN MODEL
-        const scale = 2.5 / maxDimension;
-        model.scale.setScalar(scale);
+        viewer.cameraOrbit = DEFAULT_ORBIT;
 
-        // PUSATKAN MODEL DAN LETAKKAN DASARNYA DI Y=0
-        model.position.set(
-            -center.x * scale,
-            -box.min.y * scale,
-            -center.z * scale
+        viewer.cameraTarget = DEFAULT_TARGET;
+
+        viewer.fieldOfView = DEFAULT_FOV;
+
+        if (
+            typeof viewer.jumpCameraToGoal === 'function'
+        ) {
+            viewer.jumpCameraToGoal();
+        }
+
+        setStatus(
+            'Tampilan 3D berhasil diatur ulang.'
         );
-
-        modelGroup.add(model);
-
-        modelLoaded = true;
-        loading.style.display = 'none';
-
-        status.textContent =
-            'Model berhasil dimuat. Geser untuk memutar atau zoom untuk memperbesar.';
-    },
-
-    undefined,
-
-    function (error) {
-        console.error('Gagal memuat GLB:', error);
-
-        loading.textContent =
-            'Model 3D belum dapat dimuat. Periksa file denah-gor.glb.';
     }
-);
 
-// RESET VIEW
-resetButton.addEventListener('click', function () {
-    if (renderer.xr.isPresenting) return;
+    if (resetButton) {
+        resetButton.addEventListener(
+            'click',
+            resetCamera
+        );
+    }
 
-    camera.position.copy(defaultCamera);
-    controls.target.set(0, 0.6, 0);
-    controls.update();
-});
+    // ========================================================
+    // 12. INFORMASI TOMBOL AR
+    // ========================================================
 
-controls.target.set(0, 0.6, 0);
-controls.update();
+    if (launchButton) {
+        launchButton.setAttribute(
+            'aria-label',
+            'Buka model GOR dalam Augmented Reality'
+        );
+    }
 
-// RESPONSIVE CANVAS
-function resizeViewer() {
-    const width = container.clientWidth;
-    const height = container.clientHeight;
+    // ========================================================
+    // 13. PEMERIKSAAN URL MODEL
+    // ========================================================
 
-    if (!width || !height) return;
+    function checkModelURL() {
+        const modelURL = viewer.getAttribute('src');
 
-    camera.aspect = width / height;
-    camera.updateProjectionMatrix();
-    renderer.setSize(width, height, false);
-}
+        if (!modelURL) {
+            setStatus(
+                'URL model GLB belum dikonfigurasi.'
+            );
 
-const resizeObserver = new ResizeObserver(resizeViewer);
-resizeObserver.observe(container);
-resizeViewer();
+            console.error(
+                '[SI-GORAY AR] Atribut src kosong.'
+            );
 
-// AR HIT TEST
-const reticle = new THREE.Mesh(
-    new THREE.RingGeometry(0.12, 0.16, 32),
-    new THREE.MeshBasicMaterial({
-        color: 0x22c55e,
-        side: THREE.DoubleSide
-    })
-);
+            return false;
+        }
 
-reticle.rotation.x = -Math.PI / 2;
-reticle.matrixAutoUpdate = false;
-reticle.visible = false;
-scene.add(reticle);
+        try {
+            const resolvedURL = new URL(
+                modelURL,
+                window.location.href
+            );
 
-let hitTestSource = null;
-let hitTestRequested = false;
+            console.info(
+                '[SI-GORAY AR] Resolved GLB URL:',
+                resolvedURL.href
+            );
 
-// AR PLACEMENT
-const controller = renderer.xr.getController(0);
+            if (
+                window.location.protocol === 'https:' &&
+                resolvedURL.protocol !== 'https:'
+            ) {
+                console.warn(
+                    '[SI-GORAY AR] Model GLB tidak menggunakan HTTPS.'
+                );
+            }
 
-controller.addEventListener('select', function () {
-    if (!reticle.visible || !modelLoaded) return;
+            return true;
+        } catch (error) {
+            console.error(
+                '[SI-GORAY AR] URL model tidak valid:',
+                error
+            );
 
-    // Pindahkan model ke permukaan yang terdeteksi.
-    modelGroup.position.setFromMatrixPosition(reticle.matrix);
+            return false;
+        }
+    }
 
-    // Model miniatur untuk meja/lantai.
-    modelGroup.scale.setScalar(0.35);
-    modelGroup.visible = true;
+    // ========================================================
+    // 14. STATUS KONEKSI
+    // ========================================================
 
-    status.textContent =
-        'Model ditempatkan. Ketuk permukaan lain untuk memindahkannya.';
-});
-
-scene.add(controller);
-
-// AR SESSION
-renderer.xr.addEventListener('sessionstart', function () {
-    scene.background = null;
-    grid.visible = false;
-    modelGroup.visible = false;
-    controls.enabled = false;
-
-    hitTestRequested = false;
-    hitTestSource = null;
-
-    status.textContent =
-        'Arahkan kamera ke permukaan datar, lalu ketuk untuk menempatkan model.';
-});
-
-renderer.xr.addEventListener('sessionend', function () {
-    scene.background = new THREE.Color('#e9f3fb');
-
-    grid.visible = true;
-    modelGroup.visible = true;
-    modelGroup.position.set(0, 0, 0);
-    modelGroup.scale.setScalar(1);
-
-    controls.enabled = true;
-
-    hitTestSource?.cancel();
-    hitTestSource = null;
-    hitTestRequested = false;
-    reticle.visible = false;
-
-    status.textContent =
-        'Mode 3D aktif. Geser untuk memutar model.';
-});
-
-// CREATE AR BUTTON
-if (navigator.xr && window.isSecureContext) {
-    const arButton = ARButton.createButton(renderer, {
-        requiredFeatures: ['hit-test'],
-        optionalFeatures: ['dom-overlay'],
-        domOverlay: { root: document.body }
+    window.addEventListener('offline', () => {
+        if (!modelLoaded) {
+            setStatus(
+                'Koneksi terputus. Model 3D belum selesai dimuat.'
+            );
+        }
     });
 
-    arContainer.appendChild(arButton);
-} else {
-    const unavailable = document.createElement('p');
-    unavailable.className = 'gor-ar-unavailable';
-    unavailable.textContent =
-        'AR tidak tersedia pada browser atau koneksi ini.';
-    arContainer.appendChild(unavailable);
-}
-
-// ANIMATION LOOP
-renderer.setAnimationLoop(function (_time, frame) {
-    if (renderer.xr.isPresenting && frame) {
-        const session = renderer.xr.getSession();
-
-        if (!hitTestRequested) {
-            hitTestRequested = true;
-
-            session.requestReferenceSpace('viewer')
-                .then((viewerSpace) => {
-                    return session.requestHitTestSource({
-                        space: viewerSpace
-                    });
-                })
-                .then((source) => {
-                    hitTestSource = source;
-                })
-                .catch((error) => {
-                    console.error('AR hit test gagal:', error);
-                    hitTestRequested = false;
-                });
+    window.addEventListener('online', () => {
+        if (!modelLoaded) {
+            setStatus(
+                'Koneksi tersedia kembali. ' +
+                'Silakan muat ulang halaman jika diperlukan.'
+            );
         }
+    });
 
-        if (hitTestSource) {
-            const referenceSpace = renderer.xr.getReferenceSpace();
+    // ========================================================
+    // 15. INISIALISASI
+    // ========================================================
 
-            if (referenceSpace) {
-                const hits = frame.getHitTestResults(hitTestSource);
+    updateARState('not-presenting');
 
-                if (hits.length > 0) {
-                    const pose = hits[0].getPose(referenceSpace);
+    checkModelURL();
 
-                    if (pose) {
-                        reticle.visible = true;
-                        reticle.matrix.fromArray(
-                            pose.transform.matrix
-                        );
-                    }
-                } else {
-                    reticle.visible = false;
-                }
-            }
+    showLoading('Memuat model 3D GOR...');
+
+    // Periksa library yang berasal dari CDN.
+    // Tidak mengaktifkan AR secara otomatis.
+
+    const libraryTimeout = window.setTimeout(() => {
+        if (!customElements.get('model-viewer')) {
+            showLoading(
+                'Library model-viewer belum berhasil dimuat. ' +
+                'Periksa koneksi internet.'
+            );
+
+            setStatus(
+                'Library 3D belum tersedia. ' +
+                'Periksa koneksi internet atau CDN.'
+            );
         }
-    }
+    }, 10000);
 
-    if (!renderer.xr.isPresenting) {
-        controls.update();
-    }
+    customElements.whenDefined('model-viewer')
+        .then(() => {
+            window.clearTimeout(libraryTimeout);
 
-    renderer.render(scene, camera);
+            console.info(
+                '[SI-GORAY AR] Library model-viewer siap.'
+            );
+
+            // Biarkan load event memperbarui status
+            // setelah file GLB selesai dimuat.
+        })
+        .catch((error) => {
+            window.clearTimeout(libraryTimeout);
+
+            console.error(
+                '[SI-GORAY AR] Inisialisasi gagal:',
+                error
+            );
+        });
 });
+
