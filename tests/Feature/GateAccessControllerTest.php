@@ -268,7 +268,7 @@ class GateAccessControllerTest extends TestCase
         $qr = $this->buatQrValid();
         $user = $this->buatUser(); $this->buatPetugas($user); $this->login($user);
         $id = $this->open($qr);
-        $this->travel(3)->minutes();
+        $this->travel(6)->minutes();
         $this->confirm($id)->assertStatus(410);
         $this->assertSame('AKTIF', $qr->fresh()->status_qr);
         $this->assertDatabaseHas('gate_identity_verifications', ['id' => $id, 'status' => 'EXPIRED']);
@@ -391,4 +391,20 @@ class GateAccessControllerTest extends TestCase
         $this->assertSame('PENDING', GateIdentityVerification::findOrFail($id)->status);
         $this->assertDatabaseCount('access_logs', 0);
     }
+    public function test_sesi_masih_valid_setelah_empat_menit(): void
+{
+    $qr = $this->buatQrValid();
+    $user = $this->buatUser();
+
+    $this->buatPetugas($user);
+    $this->login($user);
+
+    $id = $this->open($qr);
+
+    $this->travel(4)->minutes();
+
+    $this->confirm($id)
+        ->assertOk()
+        ->assertJsonPath('access_granted', true);
+}
 }

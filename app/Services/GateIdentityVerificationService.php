@@ -16,7 +16,7 @@ use RuntimeException;
 
 class GateIdentityVerificationService
 {
-    private const TTL_MINUTES = 2;
+    private const TTL_MINUTES = 5;
     private const MAX_ATTEMPTS = 3;
     private const ATTEMPT_WINDOW_MINUTES = 10;
 
