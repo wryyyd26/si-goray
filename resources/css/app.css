@@ -8572,8 +8572,8 @@ body.regular-modal-open {
 .ticket-view-warning { display: flex; align-items: center; gap: 8px; margin: 22px 0 0; padding: 12px 14px; border-radius: 11px; background: rgba(208,231,247,.50); color: var(--ticket-navy); font-size: 11px; line-height: 1.65; }
 .ticket-view-warning .material-symbols-rounded { color: var(--ticket-red); font-size: 19px; flex-shrink: 0; }
 .ticket-view-actions { display: flex; justify-content: center; margin-top: 20px; }
-.ticket-view-back { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 13px 22px; background: var(--ticket-red); color: #fff; border-radius: 12px; text-decoration: none; font-weight: 600; font-size: 12px; transition: background .18s ease; }
-.ticket-view-back:hover { background: var(--ticket-navy); color: #fff; }
+.ticket-view-back { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 13px 22px; background: var(--ticket-red, #d71920); color: #fff; border-radius: 12px; text-decoration: none; font-weight: 600; font-size: 12px; transition: background .18s ease; }
+.ticket-view-back:hover { background: var(--ticket-navy, #172033); color: #fff; }
 .ticket-view-page a:focus-visible, .ticket-view-details summary:focus-visible { outline: 3px solid var(--ticket-red); outline-offset: 3px; }
 @media (max-width: 550px) {
     .ticket-view-page { padding: 30px 13px 50px; }
@@ -12009,4 +12009,604 @@ canvas {
         transition: none;
     }
 }
+
+/* ==========================================================
+   TARIF KHUSUS WARGA KOTA MOJOKERTO — EVENT PENGUNJUNG
+   ========================================================== */
+
+.home-event-section .event-price .event-card-warga-price,
+.events-page .event-card .event-price .event-card-warga-price {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 6px;
+    padding: 5px 9px;
+    border-radius: 8px;
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+.home-event-section .event-price .event-card-warga-price.is-free,
+.events-page .event-card .event-price .event-card-warga-price.is-free {
+    background: #ecfdf3;
+    border: 1px solid #bbf7d0;
+    color: #166534;
+}
+
+.home-event-section .event-price .event-card-warga-price.is-discount,
+.events-page .event-card .event-price .event-card-warga-price.is-discount {
+    background: #fff7ed;
+    border: 1px solid #fed7aa;
+    color: #9a3412;
+}
+
+.home-event-section .event-price .event-card-warga-price strong,
+.events-page .event-card .event-price .event-card-warga-price strong {
+    font-weight: 800;
+    color: inherit;
+}
+
+.home-event-section .event-price .event-card-warga-price .event-card-discount-tag,
+.events-page .event-card .event-price .event-card-warga-price .event-card-discount-tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: #f97316;
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 1.4;
+}
+
+/* Detail Event: badge & harga coret untuk tarif diskon Warga Kota */
+.event-detail-page--majatix .event-price-badge--free {
+    background: #ecfdf3;
+    border: 1px solid #bbf7d0;
+    color: #166534;
+}
+
+.event-detail-page--majatix .event-price-badge--discount {
+    background: #fff7ed;
+    border: 1px solid #fdba74;
+    color: #b45309;
+}
+
+.event-detail-page--majatix .event-price-stack {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+    flex-shrink: 0;
+}
+
+.event-detail-page--majatix .event-price-badge-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.event-detail-page--majatix .event-price-discount-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 7px;
+    border-radius: 999px;
+    background: #f97316;
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 1.3;
+}
+
+.event-detail-page--majatix .event-price-strike {
+    color: var(--event-muted);
+    font-size: 10.5px;
+    font-weight: 500;
+    text-decoration: line-through;
+}
+
+/* Form Pemesanan Warga Kota: tampilan dinamis gratis vs diskon berbayar */
+.booking-page:not(.regular-detail-page) .booking-price.is-discount {
+    border-color: #fdba74;
+    background: #fff7ed;
+}
+
+.booking-page:not(.regular-detail-page) .booking-price-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.booking-page:not(.regular-detail-page) .booking-price-meta {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 11.5px;
+}
+
+.booking-page:not(.regular-detail-page) .booking-price-discount-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: #f97316;
+    color: #ffffff;
+    font-size: 10.5px;
+    font-weight: 800;
+    line-height: 1.35;
+}
+
+.booking-page:not(.regular-detail-page) .booking-price-strike {
+    color: #64748b;
+    text-decoration: line-through;
+    font-weight: 500;
+}
+
+.booking-page:not(.regular-detail-page) .booking-price-note {
+    margin: 10px 0 0;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid #fde68a;
+    background: #fffbeb;
+    color: #92400e;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+/* ==========================================================
+   FOOTER PENGUNJUNG — LOGO KOLABORASI INSTITUSI & COPYRIGHT
+   ========================================================== */
+
+.footer-partners {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 20px 24px 22px;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.footer-partners-list {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 14px 22px;
+}
+
+.footer-partner-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 11px;
+    text-align: left;
+    text-decoration: none;
+    color: inherit;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.footer-partner-item:hover {
+    opacity: 0.88;
+    transform: translateY(-1px);
+}
+
+.footer-partner-item:focus-visible {
+    outline: 2px solid #d0e7f7;
+    outline-offset: 4px;
+}
+
+.footer-partners-divider {
+    display: inline-block;
+    width: 1px;
+    height: 30px;
+    background: rgba(255, 255, 255, 0.24);
+    flex-shrink: 0;
+}
+
+.footer-partner-full-logo {
+    display: block;
+    height: 38px;
+    width: auto;
+    max-width: 185px;
+    object-fit: contain;
+    background: transparent;
+}
+
+.footer-partner-circle-logo {
+    display: block;
+    width: 38px;
+    height: 38px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    object-fit: contain;
+}
+
+.footer-partner-text {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    line-height: 1.25;
+    min-width: 0;
+}
+
+.footer-partner-text strong {
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+}
+
+.footer-partner-text span {
+    color: #cbd5e1;
+    font-size: 11.5px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.footer-bottom {
+    padding: 18px 24px;
+}
+
+.footer-bottom p {
+    line-height: 1.6;
+}
+
+@media (max-width: 560px) {
+    .footer-partners {
+        padding: 18px 16px 20px;
+    }
+
+    .footer-partners-list {
+        flex-direction: column;
+        gap: 14px;
+    }
+
+    .footer-partners-divider {
+        display: none;
+    }
+
+    .footer-partner-full-logo {
+        height: 34px;
+        max-width: 165px;
+    }
+
+    .footer-partner-circle-logo {
+        width: 34px;
+        height: 34px;
+    }
+
+    .footer-partner-text strong {
+        font-size: 12px;
+    }
+
+    .footer-partner-text span {
+        font-size: 10.5px;
+    }
+
+    .footer-bottom {
+        padding: 16px 16px;
+    }
+
+    .footer-bottom p {
+        font-size: 12px;
+    }
+}
+
+/* ==========================================================
+   TIKET QR PENGUNJUNG — STATE CHECK-IN BERHASIL & KEDALUWARSA
+   ========================================================== */
+
+.ticket-view-status.is-used {
+    background: #ecfdf3;
+    border: 1px solid #bbf7d0;
+    color: #166534;
+}
+
+.ticket-view-status.is-expired {
+    background: #fffbeb;
+    border: 1px solid #fde68a;
+    color: #92400e;
+}
+
+.ticket-view-icon.is-used {
+    background: #ecfdf3;
+    color: #15803d;
+}
+
+.ticket-checkin-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 10px;
+    padding: 26px 20px;
+    border-radius: 18px;
+    border: 1px solid #bbf7d0;
+    background: linear-gradient(180deg, #f0fdf4 0%, #ecfdf3 100%);
+}
+
+.ticket-checkin-badge {
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    background: #16a34a;
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 10px 24px rgba(22, 163, 74, 0.28);
+}
+
+.ticket-checkin-badge .material-symbols-rounded {
+    font-size: 34px;
+}
+
+.ticket-checkin-card h3 {
+    margin: 4px 0 0;
+    color: #14532d;
+    font-size: 19px;
+    font-weight: 800;
+    line-height: 1.3;
+}
+
+.ticket-checkin-card p {
+    margin: 0;
+    max-width: 420px;
+    color: #166534;
+    font-size: 13.5px;
+    line-height: 1.6;
+}
+
+.ticket-checkin-time {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-top: 6px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: #ffffff;
+    border: 1px solid #bbf7d0;
+    color: #14532d;
+    font-size: 12.5px;
+    font-weight: 500;
+    max-width: 100%;
+    text-align: center;
+}
+
+.ticket-checkin-time .material-symbols-rounded {
+    font-size: 17px;
+    color: #16a34a;
+}
+
+.ticket-expired-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 18px;
+    border-radius: 15px;
+    border: 1px solid #fde68a;
+    background: #fffbeb;
+    color: #92400e;
+}
+
+.ticket-expired-card .material-symbols-rounded {
+    font-size: 24px;
+    color: #d97706;
+    flex-shrink: 0;
+}
+
+.ticket-expired-card strong {
+    display: block;
+    margin-bottom: 4px;
+    color: #78350f;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.ticket-expired-card p {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.ticket-live-indicator {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    width: 100%;
+    margin: 10px 0 0;
+    color: #475569;
+    font-size: 11.5px;
+    font-weight: 500;
+}
+
+.ticket-live-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #16a34a;
+    box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.45);
+    animation: ticketLivePulse 2s infinite;
+    flex-shrink: 0;
+}
+
+@keyframes ticketLivePulse {
+    0% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.45); }
+    70% { box-shadow: 0 0 0 7px rgba(22, 163, 74, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0); }
+}
+
+.ticket-view-warning.is-used {
+    background: #f0fdf4;
+    border-color: #bbf7d0;
+    color: #166534;
+}
+
+.ticket-view-warning.is-used .material-symbols-rounded {
+    color: #16a34a;
+}
+
+.ticket-view-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.ticket-view-back.is-outline {
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    color: #172033;
+}
+
+.ticket-view-back.is-outline:hover {
+    background: #f8fafc;
+    border-color: #94a3b8;
+}
+
+.ticket-view-back.is-feedback {
+    background: #166534;
+    border-color: #166534;
+    color: #ffffff;
+}
+
+.ticket-view-back.is-feedback:hover {
+    background: #14532d;
+}
+
+.ticket-checkin-links {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 16px;
+}
+
+/* Regular draft hero state ketika sudah dipindai */
+.regular-ticket-page .regular-ticket-state.is-used {
+    background: #ecfdf3;
+    border-color: #bbf7d0;
+    color: #166534;
+}
+
+/* Pesanan Saya: badge Sudah Digunakan, Kedaluwarsa, strip Check-in & tombol Bukti */
+.pesanan-page .pesanan-status--used,
+.pesanan-status--used {
+    background: #ecfdf3;
+    border: 1px solid #bbf7d0;
+    color: #166534;
+}
+
+.pesanan-page .pesanan-status--expired,
+.pesanan-status--expired {
+    background: #fffbeb;
+    border: 1px solid #fde68a;
+    color: #92400e;
+}
+
+.pesanan-item-icon.is-used {
+    background: #ecfdf3;
+    color: #15803d;
+}
+
+.pesanan-checkin-strip {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 11px;
+    border-radius: 10px;
+    background: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    color: #166534;
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+.pesanan-checkin-strip .material-symbols-rounded {
+    font-size: 16px;
+    color: #16a34a;
+    flex-shrink: 0;
+}
+
+.pesanan-page .pesanan-action.pesanan-action--secondary {
+    background: #ecfdf3;
+    border: 1px solid #86efac;
+    color: #166534;
+}
+
+.pesanan-page .pesanan-action.pesanan-action--secondary:hover {
+    background: #dcfce7;
+    color: #14532d;
+}
+
+@media (max-width: 550px) {
+    .ticket-checkin-card {
+        padding: 20px 14px;
+        border-radius: 15px;
+    }
+
+    .ticket-checkin-badge {
+        width: 52px;
+        height: 52px;
+    }
+
+    .ticket-checkin-badge .material-symbols-rounded {
+        font-size: 29px;
+    }
+
+    .ticket-checkin-card h3 {
+        font-size: 17px;
+    }
+
+    .ticket-checkin-card p {
+        font-size: 12.5px;
+    }
+
+    .ticket-checkin-time {
+        border-radius: 12px;
+        padding: 8px 12px;
+        font-size: 12px;
+    }
+
+    .ticket-expired-card {
+        padding: 14px;
+        gap: 10px;
+    }
+
+    .ticket-view-actions,
+    .ticket-checkin-links {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .ticket-view-actions .ticket-view-back,
+    .ticket-checkin-links .ticket-view-back {
+        width: 100%;
+        padding: 12px 16px;
+    }
+
+    .pesanan-checkin-strip {
+        font-size: 11.5px;
+        padding: 7px 10px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ticket-live-dot {
+        animation: none;
+    }
+}
+
+
+
 

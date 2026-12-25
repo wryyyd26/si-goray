@@ -3,185 +3,340 @@
 @section('title', 'Tambah Event')
 
 @section('content')
-<div class="event-page">
-    <div class="event-page-header">
-        <div>
-            <span class="event-eyebrow">MANAJEMEN EVENT</span>
-            <h1>Tambah Event</h1>
-            <p>Lengkapi informasi event, jadwal, dan tarif tiket.</p>
+    @php
+        $selectedWargaMode = old('warga_tariff_mode', 'free');
+        $oldWargaTariff = old('warga_tariff', '');
+    @endphp
+
+    <div class="event-page">
+        <div class="event-page-header">
+            <div>
+                <span class="event-eyebrow">MANAJEMEN EVENT</span>
+                <h1>Tambah Event</h1>
+                <p>Lengkapi informasi event, jadwal, dan tarif tiket.</p>
+            </div>
+            <a href="{{ route('admin.events.index') }}" class="event-btn event-btn-secondary">
+                <span class="material-symbols-rounded">arrow_back</span>
+                <span>Kembali</span>
+            </a>
         </div>
-        <a href="{{ route('admin.events.index') }}" class="event-btn event-btn-secondary">
-            <span class="material-symbols-rounded">arrow_back</span>
-            <span>Kembali</span>
-        </a>
+
+        <form action="{{ route('admin.events.store') }}" method="POST" enctype="multipart/form-data">
+            @csrf
+
+            <div class="event-form-layout">
+                <section class="event-form-card">
+                    <div class="event-form-heading">
+                        <span class="material-symbols-rounded">edit_calendar</span>
+                        <div>
+                            <h2>Informasi Event</h2>
+                            <p>Informasi utama yang ditampilkan kepada pengunjung.</p>
+                        </div>
+                    </div>
+
+                    <div class="event-form-body">
+                        <div class="event-form-field">
+                            <label for="name">Nama Event <span>*</span></label>
+                            <input id="name" name="name" type="text" value="{{ old('name') }}" maxlength="150"
+                                placeholder="Contoh: Turnamen Futsal" required>
+                            @error('name')
+                                <small class="event-field-error">{{ $message }}</small>
+                            @enderror
+                        </div>
+
+                        {{-- Kategori Event --}}
+                        <div class="event-form-field">
+                            <label for="category">Kategori Event <span>*</span></label>
+
+                            <select id="category" name="category" required>
+                                <option value="">Pilih Kategori Event</option>
+
+                                <option value="sport" @selected(old('category') === 'sport')>
+                                    Sport
+                                </option>
+
+                                <option value="seni" @selected(old('category') === 'seni')>
+                                    Seni
+                                </option>
+
+                                <option value="hiburan" @selected(old('category') === 'hiburan')>
+                                    Hiburan
+                                </option>
+
+                                <option value="event" @selected(old('category') === 'event')>
+                                    Event
+                                </option>
+                            </select>
+
+                            @error('category')
+                                <small class="event-field-error">{{ $message }}</small>
+                            @enderror
+                        </div>
+
+                        <div class="event-form-field">
+                            <label for="description">Deskripsi Event</label>
+                            <textarea id="description" name="description" rows="4" maxlength="2000"
+                                placeholder="Jelaskan informasi singkat event...">{{ old('description') }}</textarea>
+                            @error('description')
+                                <small class="event-field-error">{{ $message }}</small>
+                            @enderror
+                        </div>
+
+                        <div class="event-form-field">
+                            <label for="poster">Poster Event</label>
+                            <input id="poster" name="poster" type="file"
+                                accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp">
+                            <small>Format JPG, PNG, atau WEBP. Maksimal 2 MB.</small>
+                            @error('poster')
+                                <small class="event-field-error">{{ $message }}</small>
+                            @enderror
+                        </div>
+                    </div>
+                </section>
+
+                <section class="event-form-card">
+                    <div class="event-form-heading">
+                        <span class="material-symbols-rounded">schedule</span>
+                        <div>
+                            <h2>Jadwal dan Tarif</h2>
+                            <p>Atur waktu pelaksanaan, kuota, dan tarif untuk Non-Warga maupun Warga Kota.</p>
+                        </div>
+                    </div>
+
+                    <div class="event-form-body">
+                        <div class="event-form-field">
+                            <label for="date">Tanggal Event <span>*</span></label>
+                            <input id="date" name="date" type="date" value="{{ old('date') }}" required>
+                            @error('date')
+                                <small class="event-field-error">{{ $message }}</small>
+                            @enderror
+                        </div>
+
+                        <div class="event-form-grid">
+                            <div class="event-form-field">
+                                <label for="start_time">Jam Mulai <span>*</span></label>
+                                <input id="start_time" name="start_time" type="time"
+                                    value="{{ old('start_time', '08:00') }}" required>
+                                @error('start_time')
+                                    <small class="event-field-error">{{ $message }}</small>
+                                @enderror
+                            </div>
+
+                            <div class="event-form-field">
+                                <label for="end_time">Jam Selesai <span>*</span></label>
+                                <input id="end_time" name="end_time" type="time" value="{{ old('end_time', '16:00') }}"
+                                    required>
+                                @error('end_time')
+                                    <small class="event-field-error">{{ $message }}</small>
+                                @enderror
+                            </div>
+                        </div>
+
+                        {{-- Kuota Tiket --}}
+                        <div class="event-form-field">
+                            <label for="quota">Kuota Tiket <span>*</span></label>
+
+                            <input id="quota" name="quota" type="number" min="1" max="200" step="1"
+                                value="{{ old('quota', $defaultQuota ?? 200) }}" placeholder="Masukkan kuota tiket"
+                                required>
+
+                            <small>
+                                Kuota maksimal 200 tiket per event.
+                            </small>
+
+                            @error('quota')
+                                <small class="event-field-error">{{ $message }}</small>
+                            @enderror
+                        </div>
+
+                        {{-- Tarif Non-Warga (Normal) --}}
+                        <div class="event-form-field">
+                            <label for="tariff">Tarif Non-Warga / Normal (Rp) <span>*</span></label>
+
+                            <input type="number" id="tariff" name="tariff" min="0" step="1000"
+                                value="{{ old('tariff', 50000) }}" required>
+
+                            @error('tariff')
+                                <small class="event-field-error">{{ $message }}</small>
+                            @enderror
+
+                            <small>
+                                Tarif normal untuk pengunjung di luar Kota Mojokerto.
+                            </small>
+                        </div>
+
+                        {{-- Ketentuan Tarif Warga Kota Mojokerto --}}
+                        <div class="event-form-field event-warga-tariff-section" data-warga-tariff-root>
+                            <label>Tarif Warga Kota Mojokerto <span>*</span></label>
+
+                            <div class="event-tariff-mode-grid">
+                                <label
+                                    class="event-tariff-mode-card {{ $selectedWargaMode === 'free' ? 'is-selected' : '' }}">
+                                    <input type="radio" name="warga_tariff_mode" value="free"
+                                        @checked($selectedWargaMode === 'free')>
+                                    <div class="event-tariff-mode-copy">
+                                        <strong>Gratis (Rp 0)</strong>
+                                        <span>Tanpa pembayaran, langsung terbit QR</span>
+                                    </div>
+                                </label>
+
+                                <label
+                                    class="event-tariff-mode-card {{ $selectedWargaMode === 'discount' ? 'is-selected' : '' }}">
+                                    <input type="radio" name="warga_tariff_mode" value="discount"
+                                        @checked($selectedWargaMode === 'discount')>
+                                    <div class="event-tariff-mode-copy">
+                                        <strong>Berbayar / Diskon</strong>
+                                        <span>Harga potongan khusus Warga Kota</span>
+                                    </div>
+                                </label>
+                            </div>
+
+                            @error('warga_tariff_mode')
+                                <small class="event-field-error">{{ $message }}</small>
+                            @enderror
+
+                            <div class="event-warga-discount-box" data-warga-discount-box
+                                @if ($selectedWargaMode !== 'discount') hidden @endif>
+                                <div class="event-warga-discount-head">
+                                    <label for="warga_tariff">Nominal Khusus Warga Kota (Rp)</label>
+                                    <div class="event-discount-presets" aria-label="Preset potongan harga">
+                                        <button type="button" class="event-discount-preset"
+                                            data-discount-preset="25">-25%</button>
+                                        <button type="button" class="event-discount-preset"
+                                            data-discount-preset="50">-50%</button>
+                                        <button type="button" class="event-discount-preset"
+                                            data-discount-preset="75">-75%</button>
+                                    </div>
+                                </div>
+
+                                <input type="number" id="warga_tariff" name="warga_tariff" min="0"
+                                    step="1000" value="{{ $oldWargaTariff }}" placeholder="Contoh: 20000">
+
+                                <div class="event-warga-tariff-preview" data-warga-preview></div>
+
+                                @error('warga_tariff')
+                                    <small class="event-field-error">{{ $message }}</small>
+                                @enderror
+                            </div>
+                        </div>
+
+                        <div class="event-form-notice">
+                            Tarif Non-Warga dan Warga Kota Mojokerto disimpan ke sistem sebagai referensi aktif.
+                            Tarif Warga Kota tidak boleh melebihi tarif Non-Warga.
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <div class="event-form-actions">
+                <a href="{{ route('admin.events.index') }}" class="event-btn event-btn-secondary">
+                    Batal
+                </a>
+                <button type="submit" class="event-btn event-btn-primary">
+                    <span class="material-symbols-rounded">save</span>
+                    Simpan Event
+                </button>
+            </div>
+        </form>
     </div>
 
-    <form action="{{ route('admin.events.store') }}" method="POST" enctype="multipart/form-data">
-        @csrf
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const root = document.querySelector('[data-warga-tariff-root]');
+            if (!root) return;
 
-        <div class="event-form-layout">
-            <section class="event-form-card">
-                <div class="event-form-heading">
-                    <span class="material-symbols-rounded">edit_calendar</span>
-                    <div>
-                        <h2>Informasi Event</h2>
-                        <p>Informasi utama yang ditampilkan kepada pengunjung.</p>
-                    </div>
-                </div>
+            const normalInput = document.getElementById('tariff');
+            const wargaInput = document.getElementById('warga_tariff');
+            const discountBox = root.querySelector('[data-warga-discount-box]');
+            const previewEl = root.querySelector('[data-warga-preview]');
+            const radios = root.querySelectorAll('input[name="warga_tariff_mode"]');
+            const presetButtons = root.querySelectorAll('[data-discount-preset]');
+            const fmt = (n) => 'Rp ' + Number(Math.max(0, Math.round(n || 0))).toLocaleString('id-ID');
 
-                <div class="event-form-body">
-                    <div class="event-form-field">
-                        <label for="name">Nama Event <span>*</span></label>
-                        <input id="name" name="name" type="text" value="{{ old('name') }}" maxlength="150"
-                            placeholder="Contoh: Turnamen Futsal" required>
-                        @error('name')
-                        <small class="event-field-error">{{ $message }}</small>
-                        @enderror
-                    </div>
+            function currentMode() {
+                const checked = root.querySelector('input[name="warga_tariff_mode"]:checked');
+                return checked ? checked.value : 'free';
+            }
 
-                    {{-- Kategori Event --}}
-                    <div class="event-form-field">
-                        <label for="category">Kategori Event <span>*</span></label>
+            function syncUI() {
+                const mode = currentMode();
+                const isDiscount = mode === 'discount';
 
-                        <select id="category" name="category" required>
-                            <option value="">Pilih Kategori Event</option>
+                radios.forEach((radio) => {
+                    const card = radio.closest('.event-tariff-mode-card');
+                    if (card) card.classList.toggle('is-selected', radio.checked);
+                });
 
-                            <option value="sport" @selected(old('category')==='sport' )>
-                                Sport
-                            </option>
+                if (discountBox) discountBox.hidden = !isDiscount;
+                if (wargaInput) wargaInput.required = isDiscount;
 
-                            <option value="seni" @selected(old('category')==='seni' )>
-                                Seni
-                            </option>
+                if (!isDiscount || !previewEl) return;
 
-                            <option value="hiburan" @selected(old('category')==='hiburan' )>
-                                Hiburan
-                            </option>
+                const normal = Number(normalInput?.value || 0);
+                const warga = Number(wargaInput?.value || 0);
 
-                            <option value="event" @selected(old('category')==='event' )>
-                                Event
-                            </option>
-                        </select>
+                previewEl.classList.remove('is-error', 'is-savings');
 
-                        @error('category')
-                        <small class="event-field-error">{{ $message }}</small>
-                        @enderror
-                    </div>
+                if (!wargaInput?.value) {
+                    previewEl.textContent =
+                        'Masukkan nominal khusus Warga Kota atau pilih preset potongan di atas.';
+                    return;
+                }
 
-                    <div class="event-form-field">
-                        <label for="description">Deskripsi Event</label>
-                        <textarea id="description" name="description" rows="4" maxlength="2000"
-                            placeholder="Jelaskan informasi singkat event...">{{ old('description') }}</textarea>
-                        @error('description')
-                        <small class="event-field-error">{{ $message }}</small>
-                        @enderror
-                    </div>
+                if (warga > normal) {
+                    previewEl.classList.add('is-error');
+                    previewEl.textContent = 'Tarif Warga Kota tidak boleh melebihi tarif Non-Warga (' + fmt(
+                        normal) + ').';
+                    return;
+                }
 
-                    <div class="event-form-field">
-                        <label for="poster">Poster Event</label>
-                        <input id="poster" name="poster" type="file"
-                            accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp">
-                        <small>Format JPG, PNG, atau WEBP. Maksimal 2 MB.</small>
-                        @error('poster')
-                        <small class="event-field-error">{{ $message }}</small>
-                        @enderror
-                    </div>
-                </div>
-            </section>
+                if (warga <= 0) {
+                    previewEl.textContent = 'Gunakan mode "Gratis (Rp 0)" jika event ini gratis untuk Warga Kota.';
+                    return;
+                }
 
-            <section class="event-form-card">
-                <div class="event-form-heading">
-                    <span class="material-symbols-rounded">schedule</span>
-                    <div>
-                        <h2>Jadwal dan Tarif</h2>
-                        <p>Atur waktu pelaksanaan dan harga tiket event.</p>
-                    </div>
-                </div>
+                const savings = normal - warga;
+                const pct = normal > 0 ? Math.round((savings / normal) * 100) : 0;
 
-                <div class="event-form-body">
-                    <div class="event-form-field">
-                        <label for="date">Tanggal Event <span>*</span></label>
-                        <input id="date" name="date" type="date" value="{{ old('date') }}" required>
-                        @error('date')
-                        <small class="event-field-error">{{ $message }}</small>
-                        @enderror
-                    </div>
+                if (savings > 0) {
+                    previewEl.classList.add('is-savings');
+                    previewEl.textContent = 'Potongan ' + fmt(savings) + ' (Hemat ' + pct + '% dari tarif normal ' +
+                        fmt(normal) + ').';
+                } else {
+                    previewEl.textContent = 'Tarif Warga Kota sama dengan tarif normal (' + fmt(normal) + ').';
+                }
+            }
 
-                    <div class="event-form-grid">
-                        <div class="event-form-field">
-                            <label for="start_time">Jam Mulai <span>*</span></label>
-                            <input id="start_time" name="start_time" type="time"
-                                value="{{ old('start_time', '08:00') }}" required>
-                            @error('start_time')
-                            <small class="event-field-error">{{ $message }}</small>
-                            @enderror
-                        </div>
+            radios.forEach((radio) => {
+                radio.addEventListener('change', () => {
+                    if (radio.value === 'discount' && wargaInput && (!wargaInput.value || Number(
+                            wargaInput.value) <= 0)) {
+                        const normal = Number(normalInput?.value || 0);
+                        if (normal > 0) {
+                            wargaInput.value = String(Math.max(1000, Math.round((normal * 0.5) /
+                                1000) * 1000));
+                        }
+                    }
+                    syncUI();
+                });
+            });
 
-                        <div class="event-form-field">
-                            <label for="end_time">Jam Selesai <span>*</span></label>
-                            <input id="end_time" name="end_time" type="time" value="{{ old('end_time', '16:00') }}"
-                                required>
-                            @error('end_time')
-                            <small class="event-field-error">{{ $message }}</small>
-                            @enderror
-                        </div>
-                    </div>
+            presetButtons.forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const pct = Number(btn.dataset.discountPreset || 0);
+                    const normal = Number(normalInput?.value || 0);
+                    if (normal > 0 && wargaInput) {
+                        const discounted = Math.round((normal * (100 - pct) / 100) / 1000) * 1000;
+                        wargaInput.value = String(Math.max(0, discounted));
+                    }
+                    syncUI();
+                });
+            });
 
-                    @error('end_time')
-                    <small class="event-field-error">{{ $message }}</small>
-                    @enderror
+            normalInput?.addEventListener('input', syncUI);
+            wargaInput?.addEventListener('input', syncUI);
 
-                    {{-- Kuota Tiket --}}
-                    <div class="event-form-field">
-                        <label for="quota">Kuota Tiket <span>*</span></label>
-
-                        <input id="quota" name="quota" type="number" min="1" step="1"
-                            value="{{ old('quota', $defaultQuota ?? '') }}" placeholder="Masukkan kuota tiket"
-                            required>
-
-                        <small>
-                            Kuota awal diisi otomatis oleh sistem.
-                            Admin dapat menyesuaikannya sebelum event disimpan.
-                        </small>
-
-                        @error('quota')
-                        <small class="event-field-error">{{ $message }}</small>
-                        @enderror
-                    </div>
-
-                    <div class="event-form-field">
-                        <label for="tariff">Tarif Non-Warga (Rp)</label>
-
-                        <input type="number" id="tariff" name="tariff" min="0" step="1000"
-                            value="{{ old('tariff', 50000) }}" required>
-
-                        @error('tariff')
-                        <small class="event-field-error">{{ $message }}</small>
-                        @enderror
-
-                        <small>
-                            Warga Kota Mojokerto gratis. Tarif ini berlaku
-                            untuk pengunjung yang bukan warga Kota Mojokerto.
-                        </small>
-                    </div>
-
-                    <div class="event-form-notice">
-                        Data jadwal dan tarif pada tahap ini masih disimpan sebagai dummy
-                        untuk kebutuhan preview.
-                    </div>
-                </div>
-            </section>
-        </div>
-
-        <div class="event-form-actions">
-            <a href="{{ route('admin.events.index') }}" class="event-btn event-btn-secondary">
-                Batal
-            </a>
-            <button type="submit" class="event-btn event-btn-primary">
-                <span class="material-symbols-rounded">save</span>
-                Simpan Event
-            </button>
-        </div>
-    </form>
-</div>
+            syncUI();
+        });
+    </script>
 @endsection

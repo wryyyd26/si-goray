@@ -10,6 +10,15 @@ $image = $event['image'] ?? $event['image_url'] ?? '';
 $remaining = max(0, (int) ($event['remaining'] ?? 0));
 $total = max(0, (int) ($event['total'] ?? 0));
 
+$normalPrice = $event['price'] ?? null;
+$normalPriceAmount = isset($event['price_amount']) ? (float) $event['price_amount'] : null;
+$wargaPrice = $event['warga_price'] ?? 'Gratis';
+$wargaPriceAmount = (float) ($event['warga_price_amount'] ?? 0);
+$wargaDiscountPercent = (int) ($event['warga_discount_percent'] ?? 0);
+$isWargaFree = array_key_exists('is_warga_free', $event)
+    ? (bool) $event['is_warga_free']
+    : ($wargaPriceAmount <= 0);
+
 $schedules = $event['schedules'] ?? [];
 $schedule = $schedules[0] ?? [];
 
@@ -37,10 +46,10 @@ $time .= ' WIB';
 $time = 'Waktu belum tersedia';
 }
 
-if (str_starts_with($image, 'http://localhost:8000/')) {
-$image = str_replace(
-'http://localhost:8000/',
-'http://192.168.37.199:8000/',
+if ($image && preg_match('~^http://(?:localhost|127\.0\.0\.1):8000/~', $image)) {
+$image = preg_replace(
+'~^http://(?:localhost|127\.0\.0\.1):8000/~',
+rtrim(url('/'), '/') . '/',
 $image
 );
 } elseif ($image
@@ -56,8 +65,8 @@ $image = asset($image);
         {{-- Header --}}
         <div class="booking-header">
             <a
-                href="{{ request('id')
-        ? route('events.show', ['id' => request('id')])
+                href="{{ !empty($event['id'])
+        ? route('events.show', ['event' => $event['id']])
         : url('/events') }}"
                 class="booking-back">
                 ← Kembali ke Detail Event
@@ -84,10 +93,24 @@ $image = asset($image);
                     <p>📍 {{ $event['location'] ?? 'GOR A. Yani, Kota Mojokerto' }}</p>
                     <p>🎟️ Sisa {{ $remaining }} dari {{ $total }} tiket</p>
 
-                    <div class="booking-price">
-                        Tiket Warga Kota Mojokerto
-                        <strong>GRATIS</strong>
+                    <div class="booking-price {{ $isWargaFree ? 'is-free' : 'is-discount' }}">
+                        <div class="booking-price-copy">
+                            <span>Tiket Warga Kota Mojokerto</span>
+                            @if (!$isWargaFree && $wargaDiscountPercent > 0 && $normalPrice && $normalPriceAmount !== null && $normalPriceAmount > $wargaPriceAmount)
+                                <small class="booking-price-meta">
+                                    <span class="booking-price-discount-pill">Hemat {{ $wargaDiscountPercent }}%</span>
+                                    <span class="booking-price-strike">{{ $normalPrice }}</span>
+                                </small>
+                            @endif
+                        </div>
+                        <strong>{{ $isWargaFree ? 'GRATIS' : $wargaPrice }}</strong>
                     </div>
+
+                    @if (!$isWargaFree)
+                        <p class="booking-price-note">
+                            Event ini menerapkan tarif khusus berbayar untuk Warga Kota Mojokerto. Setelah mengirim data diri, Anda akan diarahkan ke tahap pembayaran.
+                        </p>
+                    @endif
                 </div>
             </section>
 

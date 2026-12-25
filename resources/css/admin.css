@@ -6642,6 +6642,204 @@ body.dark .summary-icon-blue {
     color: var(--green);
 }
 
+/* =====================================================
+   EVENT WARGA KOTA TARIFF MODE & DISCOUNT BADGES
+===================================================== */
+
+.event-tariff-discount-row {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.event-tariff-info .tariff-discount {
+    color: #b45309;
+    font-variant-numeric: tabular-nums;
+}
+
+.event-tariff-info .tariff-discount-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(217, 119, 6, 0.14);
+    border: 1px solid rgba(217, 119, 6, 0.25);
+    color: #b45309;
+    font-size: 10.5px;
+    font-weight: 700;
+    line-height: 1.3;
+    font-variant-numeric: tabular-nums;
+}
+
+body.dark .event-tariff-info .tariff-discount {
+    color: #fbbf24;
+}
+
+body.dark .event-tariff-info .tariff-discount-badge {
+    background: rgba(251, 191, 36, 0.15);
+    border-color: rgba(251, 191, 36, 0.28);
+    color: #fbbf24;
+}
+
+.event-tariff-mode-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.event-tariff-mode-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 13px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--bg);
+    cursor: pointer;
+    transition:
+        border-color 0.16s ease,
+        background-color 0.16s ease,
+        box-shadow 0.16s ease;
+}
+
+.event-tariff-mode-card:hover {
+    border-color: var(--primary);
+}
+
+.event-tariff-mode-card.is-selected {
+    border-color: var(--primary);
+    background: rgba(215, 25, 32, 0.06);
+    box-shadow: 0 0 0 2px rgba(215, 25, 32, 0.1);
+}
+
+body.dark .event-tariff-mode-card.is-selected {
+    background: rgba(215, 25, 32, 0.14);
+    box-shadow: 0 0 0 2px rgba(248, 113, 113, 0.18);
+}
+
+.event-tariff-mode-card input[type="radio"] {
+    width: 16px !important;
+    min-width: 16px !important;
+    height: 16px !important;
+    min-height: 16px !important;
+    margin: 2px 0 0 !important;
+    padding: 0 !important;
+    accent-color: var(--primary);
+    flex-shrink: 0;
+    cursor: pointer;
+}
+
+.event-tariff-mode-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.event-tariff-mode-copy strong {
+    color: var(--text);
+    font-size: 12.5px;
+    font-weight: 700;
+    line-height: 1.35;
+}
+
+.event-tariff-mode-copy span {
+    color: var(--text-secondary);
+    font-size: 11px;
+    font-weight: 400;
+    line-height: 1.45;
+}
+
+.event-warga-discount-box {
+    margin-top: 10px;
+    padding: 14px;
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.event-warga-discount-box[hidden] {
+    display: none;
+}
+
+.event-warga-discount-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.event-warga-discount-head label {
+    margin: 0;
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 650;
+}
+
+.event-discount-presets {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.event-discount-preset {
+    padding: 4px 9px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    background: var(--card-bg);
+    color: var(--text-secondary);
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    transition:
+        border-color 0.16s ease,
+        color 0.16s ease,
+        background-color 0.16s ease;
+}
+
+.event-discount-preset:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+    background: rgba(215, 25, 32, 0.06);
+}
+
+.event-warga-tariff-preview {
+    font-size: 11.5px;
+    font-weight: 500;
+    line-height: 1.5;
+    color: var(--text-secondary);
+}
+
+.event-warga-tariff-preview.is-savings {
+    color: #15803d;
+    font-weight: 650;
+}
+
+.event-warga-tariff-preview.is-error {
+    color: #dc2626;
+    font-weight: 650;
+}
+
+body.dark .event-warga-tariff-preview.is-savings {
+    color: #4ade80;
+}
+
+body.dark .event-warga-tariff-preview.is-error {
+    color: #fca5a5;
+}
+
+@media (max-width: 639px) {
+    .event-tariff-mode-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
 /* Status badges */
 
 .event-status {

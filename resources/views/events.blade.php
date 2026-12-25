@@ -101,6 +101,13 @@
                                 : 'Harga belum tersedia';
                         }
 
+                        $wargaPrice = $event['warga_price'] ?? 'Gratis';
+                        $wargaPriceAmount = (float) ($event['warga_price_amount'] ?? 0);
+                        $wargaDiscountPercent = (int) ($event['warga_discount_percent'] ?? 0);
+                        $isWargaFree = array_key_exists('is_warga_free', $event)
+                            ? (bool) $event['is_warga_free']
+                            : ($wargaPriceAmount <= 0);
+
                         // Ubah URL gambar localhost menjadi host yang bisa diakses perangkat lain.
                         if (is_string($image) && $image !== '') {
                             $backendUrl = rtrim(config('services.backend.url') ?: url('/'), '/');
@@ -152,7 +159,17 @@
                             </div>
                             <div class="event-price">
                                 <h3>{{ $price }}</h3>
-                                <span>Harga tiket</span>
+                                <span>Tarif Non-Warga / Normal</span>
+                                <div class="event-card-warga-price {{ $isWargaFree ? 'is-free' : 'is-discount' }}">
+                                    @if ($isWargaFree)
+                                        Warga Kota: <strong>Gratis</strong>
+                                    @else
+                                        Warga Kota: <strong>{{ $wargaPrice }}</strong>
+                                        @if ($wargaDiscountPercent > 0)
+                                            <span class="event-card-discount-tag">-{{ $wargaDiscountPercent }}%</span>
+                                        @endif
+                                    @endif
+                                </div>
                             </div>
                         </div>
 

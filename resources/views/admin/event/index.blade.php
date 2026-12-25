@@ -55,8 +55,9 @@
             <div>
                 <strong>Informasi Tarif Event</strong>
                 <p>
-                    Warga Kota Mojokerto mendapatkan tarif gratis.
-                    Tarif yang diatur admin berlaku untuk pengunjung non-warga.
+                    Admin dapat mengatur tarif khusus Warga Kota Mojokerto untuk setiap event — baik
+                    <strong>Gratis (Rp 0)</strong> maupun <strong>Berbayar dengan potongan harga</strong>
+                    dari tarif Non-Warga.
                 </p>
             </div>
         </div>
@@ -349,16 +350,37 @@
 
                                 {{-- Tarif --}}
                                 <td>
+                                    @php
+                                        $wargaNominal = (int) ($event['warga_tariff'] ?? 0);
+                                        $nonWargaNominal = (int) ($event['tariff'] ?? 0);
+                                        $discountPct = (int) ($event['warga_discount_percent'] ?? 0);
+                                    @endphp
+
                                     <div class="event-tariff-info">
                                         <div>
                                             <span>Warga Kota</span>
-                                            <strong class="tariff-free">Gratis</strong>
+                                            @if ($wargaNominal <= 0)
+                                                <strong class="tariff-free">Gratis</strong>
+                                            @else
+                                                <div class="event-tariff-discount-row">
+                                                    <strong class="tariff-discount">
+                                                        Rp {{ number_format($wargaNominal, 0, ',', '.') }}
+                                                    </strong>
+                                                    @if ($discountPct > 0)
+                                                        <span class="tariff-discount-badge">-{{ $discountPct }}%</span>
+                                                    @endif
+                                                </div>
+                                            @endif
                                         </div>
 
                                         <div>
                                             <span>Non-Warga</span>
                                             <strong>
-                                                Rp {{ number_format((int) $event['tariff'], 0, ',', '.') }}
+                                                @if ($nonWargaNominal <= 0)
+                                                    Gratis
+                                                @else
+                                                    Rp {{ number_format($nonWargaNominal, 0, ',', '.') }}
+                                                @endif
                                             </strong>
                                         </div>
                                     </div>

@@ -92,7 +92,45 @@
 
         </div>
 
+        <div class="footer-partners" aria-label="Institusi Kolaborasi">
+            <div class="footer-partners-list">
+                <a
+                    href="https://diskominfo.mojokertokota.go.id/beranda"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="footer-partner-item"
+                    title="Kunjungi Dinas Komunikasi dan Informatika Kota Mojokerto"
+                    aria-label="Kunjungi website Dinas Komunikasi dan Informatika Kota Mojokerto">
+                    <img
+                        src="{{ asset('images/logo-diskominfo-mojokerto.png') }}"
+                        alt="Logo Diskominfo Kota Mojokerto"
+                        class="footer-partner-full-logo"
+                        loading="lazy">
+                </a>
+
+                <span class="footer-partners-divider" aria-hidden="true"></span>
+
+                <a
+                    href="https://yudharta.ac.id/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="footer-partner-item"
+                    title="Kunjungi Universitas Yudharta Pasuruan"
+                    aria-label="Kunjungi website Universitas Yudharta Pasuruan">
+                    <img
+                        src="{{ asset('images/logo-yudharta.png') }}"
+                        alt="Logo Universitas Yudharta Pasuruan"
+                        class="footer-partner-circle-logo"
+                        loading="lazy">
+                    <div class="footer-partner-text">
+                        <strong>UNIVERSITAS YUDHARTA</strong>
+                        <span>PASURUAN</span>
+                    </div>
+                </a>
+            </div>
+        </div>
+
         <div class="footer-bottom">
-            <p>Copyright majatix.go.id 2026</p>
+            <p>&copy; 2026 MAJA-TIX &middot; majatix.go.id &middot; Kolaborasi Diskominfo Kota Mojokerto &amp; Universitas Yudharta Pasuruan</p>
         </div>
 </footer>

@@ -7,47 +7,24 @@
 @include('components.navbar')
 
 @php
+    $state = $ticketState ?? app(\App\Support\VisitorTicketStateResolver::class)->resolve($booking);
     $schedule = $booking->eventSchedule;
 
-    $eventName = $schedule?->event?->nama_event ?? 'Event';
+    $eventName = $state['activity_title'];
+    $dateLabel = $state['schedule_date_label'];
+    $timeLabel = $state['schedule_time_label'];
 
-    $scheduleDate = $schedule?->tanggal;
-    $dateLabel = $scheduleDate
-        ? \Illuminate\Support\Carbon::parse($scheduleDate)->format('d-m-Y')
-        : '-';
-
-    $startTime = $schedule?->jam_mulai;
-    $endTime = $schedule?->jam_selesai;
-
-    $timeLabel = $startTime
-        ? substr((string) $startTime, 0, 5)
-        : '-';
-
-    if ($startTime && $endTime) {
-        $timeLabel = substr((string) $startTime, 0, 5)
-            . ' - '
-            . substr((string) $endTime, 0, 5);
-    }
-
-    $status = (string) $booking->status_booking;
+    $status = $state['booking_status'];
 
     $isConfirmed = $status === 'CONFIRMED';
     $isDraft = $status === 'DRAFT';
 
-    $ticket = $booking->activeQrTicket;
+    $ticket = $state['ticket'];
+    $ticketValid = $state['qr_usable'];
+    $ticketUsed = $state['is_used'];
+    $ticketExpired = $state['is_expired'];
 
-    $ticketValid = $ticket
-        && $ticket->waktu_expired
-        && $ticket->waktu_expired->isFuture();
-
-    $statusLabel = match ($status) {
-        'CONFIRMED' => 'Terkonfirmasi',
-        'DRAFT' => 'Menunggu Konfirmasi',
-        'CANCELLED', 'CANCELED' => 'Dibatalkan',
-        'EXPIRED' => 'Kedaluwarsa',
-        'FAILED' => 'Gagal',
-        default => ucwords(strtolower(str_replace('_', ' ', $status))),
-    };
+    $statusLabel = $ticketUsed ? 'Sudah Digunakan' : $state['booking_status_label'];
 
     $statusClass = $isConfirmed
         ? 'is-success'
@@ -66,13 +43,15 @@
             </a>
 
             <h1>
-                {{ $isConfirmed ? 'Booking Terkonfirmasi' : 'Booking Tercatat' }}
+                {{ $ticketUsed ? 'Check-in Event Berhasil' : ($isConfirmed ? 'Booking Terkonfirmasi' : 'Booking Tercatat') }}
             </h1>
 
             <p>
-                {{ $isConfirmed
-                    ? 'Booking event kamu telah dikonfirmasi. Periksa informasi tiket berikut sebelum berkunjung.'
-                    : 'Booking berhasil dibuat. Silakan periksa informasi dan selesaikan proses pemesanan berikut.' }}
+                {{ $ticketUsed
+                    ? 'Tiket event kamu telah dipindai di gerbang. Selamat menikmati acara di GOR Seni Majapahit!'
+                    : ($isConfirmed
+                        ? 'Booking event kamu telah dikonfirmasi. Periksa informasi tiket berikut sebelum berkunjung.'
+                        : 'Booking berhasil dibuat. Silakan periksa informasi dan selesaikan proses pemesanan berikut.') }}
             </p>
 
         </header>
@@ -123,7 +102,7 @@
 
                     <div class="booking-summary-row">
                         <span>Waktu Event</span>
-                        <strong>{{ $timeLabel }} WIB</strong>
+                        <strong>{{ $timeLabel }}</strong>
                     </div>
 
                 </div>
@@ -178,7 +157,7 @@
                             <p>
                                 Berlaku sampai
                                 <strong>
-                                    {{ $ticket->waktu_expired->format('d-m-Y H:i') }}
+                                    {{ $state['expires_at_label'] ?? '-' }}
                                 </strong>
                             </p>
 
@@ -203,6 +182,11 @@
                                 gerbang ketika akan memasuki area GOR.
                             </p>
 
+                            <p class="ticket-live-indicator" role="status" aria-live="polite">
+                                <span class="ticket-live-dot" aria-hidden="true"></span>
+                                Status diperbarui otomatis saat tiket dipindai petugas
+                            </p>
+
                         </div>
 
                         <p class="booking-note">
@@ -211,12 +195,53 @@
                             kepada orang lain.
                         </p>
 
+                    @elseif ($ticketUsed)
+
+                        <div class="ticket-checkin-card" role="status">
+                            <div class="ticket-checkin-badge" aria-hidden="true">
+                                <span class="material-symbols-rounded">check_circle</span>
+                            </div>
+                            <h3>Check-in Berhasil!</h3>
+                            <p>
+                                Tiket event kamu telah dipindai dan diverifikasi oleh petugas gerbang.
+                                Selamat menikmati kegiatan di <strong>GOR Seni Majapahit</strong>.
+                            </p>
+                            @if ($state['scanned_at_label'])
+                                <div class="ticket-checkin-time">
+                                    <span class="material-symbols-rounded" aria-hidden="true">schedule</span>
+                                    <span>Waktu Masuk: <strong>{{ $state['scanned_at_label'] }}</strong></span>
+                                </div>
+                            @endif
+                        </div>
+
+                        <div class="ticket-checkin-links">
+                            <a href="{{ route('pengunjung.pesanan.index') }}" class="ticket-view-back">
+                                <span class="material-symbols-rounded" aria-hidden="true">receipt_long</span>
+                                Lihat Pesanan Saya
+                            </a>
+                            <a href="{{ url('/contact') }}" class="ticket-view-back is-feedback">
+                                <span class="material-symbols-rounded" aria-hidden="true">rate_review</span>
+                                Beri Saran &amp; Masukan
+                            </a>
+                        </div>
+
+                    @elseif ($ticketExpired)
+
+                        <div class="ticket-expired-card" role="status">
+                            <span class="material-symbols-rounded" aria-hidden="true">event_busy</span>
+                            <div>
+                                <strong>Masa Berlaku Tiket Telah Habis</strong>
+                                <p>
+                                    Tiket QR ini telah kedaluwarsa{{ $state['expires_at_label'] ? ' pada ' . $state['expires_at_label'] : '' }}
+                                    sebelum dipindai di gerbang.
+                                </p>
+                            </div>
+                        </div>
+
                     @else
 
                         <div class="booking-message is-warning">
-                            Tiket QR tidak aktif atau sudah kedaluwarsa.
-                            Silakan hubungi petugas untuk mendapatkan
-                            pemeriksaan lebih lanjut.
+                            Tiket QR tidak aktif. Silakan periksa halaman Pesanan Saya atau hubungi petugas.
                         </div>
 
                     @endif
@@ -299,6 +324,49 @@
     </div>
 
 </main>
+
+@if ($ticketValid)
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const statusUrl = @json(route('pengunjung.booking.ticket-status', ['booking' => $booking->id]));
+        let attempts = 0;
+        const maxAttempts = 150;
+        let timer = null;
+
+        async function checkTicketStatus() {
+            if (document.hidden) return;
+            attempts += 1;
+            if (attempts > maxAttempts) {
+                if (timer) clearInterval(timer);
+                return;
+            }
+            try {
+                const res = await fetch(statusUrl, {
+                    headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                    credentials: 'same-origin',
+                    cache: 'no-store',
+                });
+                if (!res.ok) {
+                    if (res.status === 401 || res.status === 403 || res.status === 404) {
+                        if (timer) clearInterval(timer);
+                    }
+                    return;
+                }
+                const data = await res.json();
+                if (data && data.state && data.state !== 'active') {
+                    if (timer) clearInterval(timer);
+                    window.location.reload();
+                }
+            } catch (_) {}
+        }
+
+        timer = setInterval(checkTicketStatus, 4000);
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) checkTicketStatus();
+        });
+    });
+</script>
+@endif
 
 @include('components.footer')
 

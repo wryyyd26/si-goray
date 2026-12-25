@@ -24,9 +24,12 @@ class EventController extends Controller
     {
         $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
+            'category' => ['nullable', 'string', 'in:sport,seni,hiburan,event'],
         ]);
 
         $search = trim((string) $request->query('search', ''));
+        $category = trim((string) $request->query('category', ''));
+        $escapedSearch = addcslashes($search, '%_\\');
 
         $eventModels = Event::query()
             ->with([
@@ -35,22 +38,38 @@ class EventController extends Controller
                         ->orderBy('jam_mulai');
                 },
             ])
-            ->when($search !== '', function ($query) use ($search) {
-                $query->where(function ($subQuery) use ($search) {
+            ->when($search !== '', function ($query) use ($escapedSearch) {
+                $query->where(function ($subQuery) use ($escapedSearch) {
                     $subQuery
-                        ->where('nama_event', 'like', "%{$search}%")
-                        ->orWhere('deskripsi', 'like', "%{$search}%");
+                        ->where('nama_event', 'like', "%{$escapedSearch}%")
+                        ->orWhere('deskripsi', 'like', "%{$escapedSearch}%");
                 });
+            })
+            ->when($category !== '', function ($query) use ($category) {
+                $query->where('category', $category);
             })
             ->orderBy('nama_event')
             ->get();
 
+        $eventIds = $eventModels->pluck('id');
+
         $tariffsByEvent = TariffReference::query()
-            ->whereIn('event_id', $eventModels->pluck('id'))
+            ->whereIn('event_id', $eventIds)
             ->where('jenis_pengunjung', 'UMUM')
             ->where('aktif', true)
             ->whereDate('berlaku_mulai', '<=', today())
             ->orderByDesc('berlaku_mulai')
+            ->orderByDesc('id')
+            ->get()
+            ->groupBy('event_id');
+
+        $wargaTariffsByEvent = TariffReference::query()
+            ->whereIn('event_id', $eventIds)
+            ->where('jenis_pengunjung', 'WARGA_KOTA')
+            ->where('aktif', true)
+            ->whereDate('berlaku_mulai', '<=', today())
+            ->orderByDesc('berlaku_mulai')
+            ->orderByDesc('id')
             ->get()
             ->groupBy('event_id');
 
@@ -60,11 +79,13 @@ class EventController extends Controller
             ->where('aktif', true)
             ->whereDate('berlaku_mulai', '<=', today())
             ->orderByDesc('berlaku_mulai')
+            ->orderByDesc('id')
             ->first();
 
         $events = $eventModels->map(
             function (Event $event) use (
                 $tariffsByEvent,
+                $wargaTariffsByEvent,
                 $tarifUmumDefault
             ) {
                 $schedule = $event->schedules->first();
@@ -72,6 +93,25 @@ class EventController extends Controller
                 $tariff = $tariffsByEvent
                     ->get($event->id, collect())
                     ->first();
+
+                $wargaTariff = $wargaTariffsByEvent
+                    ->get($event->id, collect())
+                    ->first();
+
+                $nonWargaAmount = (float) ($tariff?->nominal
+                    ?? $tarifUmumDefault?->nominal
+                    ?? 0);
+
+                $wargaAmount = $wargaTariff
+                    ? max(0.0, (float) $wargaTariff->nominal)
+                    : 0.0;
+
+                $wargaDiscountPercent = (
+                    $wargaAmount > 0
+                    && $nonWargaAmount > $wargaAmount
+                )
+                    ? (int) round((($nonWargaAmount - $wargaAmount) / $nonWargaAmount) * 100)
+                    : 0;
 
                 $statusLabel = 'Tidak Aktif';
 
@@ -101,9 +141,9 @@ class EventController extends Controller
                         ? substr((string) $schedule->jam_selesai, 0, 5)
                         : '--:--',
 
-                    'tariff' => $tariff?->nominal
-                        ?? $tarifUmumDefault?->nominal
-                        ?? 0,
+                    'tariff' => $this->normalizeTariffNumber($nonWargaAmount),
+                    'warga_tariff' => $this->normalizeTariffNumber($wargaAmount),
+                    'warga_discount_percent' => $wargaDiscountPercent,
 
                     'quota' => $schedule?->kapasitas
                         ?? self::DEFAULT_QUOTA,
@@ -117,9 +157,25 @@ class EventController extends Controller
             }
         );
 
+        $categoryCounts = array_merge(
+            [
+                'sport' => 0,
+                'seni' => 0,
+                'hiburan' => 0,
+                'event' => 0,
+            ],
+            Event::query()
+                ->select('category', DB::raw('COUNT(*) as total'))
+                ->groupBy('category')
+                ->pluck('total', 'category')
+                ->map(fn ($count) => (int) $count)
+                ->all()
+        );
+
         return view('admin.event.index', [
             'events' => $events,
             'search' => $search,
+            'categoryCounts' => $categoryCounts,
             'totalEvents' => Event::count(),
 
             'totalActiveEvents' => Event::where(
@@ -151,11 +207,12 @@ class EventController extends Controller
     }
 
     /**
-     * Simpan event, jadwal, dan tarif.
+     * Simpan event, jadwal, dan tarif (Non-Warga & Warga Kota).
      */
     public function store(Request $request)
     {
         $data = $this->validateEvent($request, true);
+        $wargaTariffAmount = $this->resolveWargaTariffAmount($data);
 
         $posterPath = $request->hasFile('poster')
             ? $request->file('poster')->store(
@@ -165,8 +222,7 @@ class EventController extends Controller
             : null;
 
         try {
-            DB::transaction(function () use ($data, $posterPath) {
-
+            DB::transaction(function () use ($data, $posterPath, $wargaTariffAmount) {
                 $this->assertNoScheduleConflict(
                     $data['date'],
                     $data['start_time'],
@@ -196,9 +252,16 @@ class EventController extends Controller
                     'berlaku_mulai' => today()->toDateString(),
                     'aktif' => true,
                 ]);
+
+                TariffReference::create([
+                    'event_id' => $event->id,
+                    'jenis_pengunjung' => 'WARGA_KOTA',
+                    'nominal' => $wargaTariffAmount,
+                    'berlaku_mulai' => today()->toDateString(),
+                    'aktif' => true,
+                ]);
             });
         } catch (Throwable $exception) {
-
             if ($posterPath) {
                 Storage::disk('public')->delete($posterPath);
             }
@@ -226,7 +289,7 @@ class EventController extends Controller
             ->orderBy('jam_mulai')
             ->first();
 
-        $tariff = $this->activeEventTariff($event);
+        $tariff = $this->activeEventTariff($event, 'UMUM');
 
         if (!$tariff) {
             $tariff = TariffReference::query()
@@ -235,8 +298,15 @@ class EventController extends Controller
                 ->where('aktif', true)
                 ->whereDate('berlaku_mulai', '<=', today())
                 ->orderByDesc('berlaku_mulai')
+                ->orderByDesc('created_at')
                 ->first();
         }
+
+        $wargaTariff = $this->activeEventTariff($event, 'WARGA_KOTA');
+        $wargaTariffAmount = $this->normalizeTariffNumber(
+            $wargaTariff ? max(0.0, (float) $wargaTariff->nominal) : 0
+        );
+        $wargaTariffMode = $wargaTariffAmount > 0 ? 'discount' : 'free';
 
         return view('admin.event.edit', [
             'event' => [
@@ -263,7 +333,9 @@ class EventController extends Controller
 
                 'sold' => $schedule?->kuota_terpakai ?? 0,
 
-                'tariff' => $tariff?->nominal ?? 0,
+                'tariff' => $this->normalizeTariffNumber($tariff?->nominal ?? 0),
+                'warga_tariff' => $wargaTariffAmount,
+                'warga_tariff_mode' => $wargaTariffMode,
             ],
         ]);
     }
@@ -274,6 +346,7 @@ class EventController extends Controller
     public function update(Request $request, Event $event)
     {
         $data = $this->validateEvent($request, false);
+        $wargaTariffAmount = $this->resolveWargaTariffAmount($data);
 
         $oldPosterPath = $event->gambar;
 
@@ -288,7 +361,8 @@ class EventController extends Controller
             DB::transaction(function () use (
                 $event,
                 $data,
-                $newPosterPath
+                $newPosterPath,
+                $wargaTariffAmount
             ) {
                 $schedule = $event->schedules()
                     ->orderBy('tanggal')
@@ -377,11 +451,17 @@ class EventController extends Controller
 
                 $this->saveEventTariff(
                     $event,
-                    $data['tariff']
+                    $data['tariff'],
+                    'UMUM'
+                );
+
+                $this->saveEventTariff(
+                    $event,
+                    $wargaTariffAmount,
+                    'WARGA_KOTA'
                 );
             });
         } catch (Throwable $exception) {
-
             if ($newPosterPath) {
                 Storage::disk('public')->delete($newPosterPath);
             }
@@ -401,7 +481,7 @@ class EventController extends Controller
             ->route('admin.events.index')
             ->with(
                 'success',
-                'Informasi dan kuota event berhasil diperbarui.'
+                'Informasi, jadwal, dan tarif event berhasil diperbarui.'
             );
     }
 
@@ -418,60 +498,106 @@ class EventController extends Controller
             $dateRules[] = 'after_or_equal:today';
         }
 
-        return $request->validate([
-            'name' => [
-                'required',
-                'string',
-                'max:150',
+        $wargaMode = (string) $request->input('warga_tariff_mode', 'free');
+
+        $wargaTariffRules = $wargaMode === 'discount'
+            ? ['required', 'numeric', 'min:1', 'max:999999999', 'lte:tariff']
+            : ['nullable', 'numeric', 'min:0', 'max:999999999'];
+
+        return $request->validate(
+            [
+                'name' => [
+                    'required',
+                    'string',
+                    'max:150',
+                ],
+
+                'description' => [
+                    'nullable',
+                    'string',
+                    'max:2000',
+                ],
+
+                'poster' => [
+                    'nullable',
+                    'image',
+                    'mimes:jpg,jpeg,png,webp',
+                    'max:2048',
+                ],
+
+                'date' => $dateRules,
+
+                'start_time' => [
+                    'required',
+                    'date_format:H:i',
+                ],
+
+                'end_time' => [
+                    'required',
+                    'date_format:H:i',
+                    'after:start_time',
+                ],
+
+                'quota' => [
+                    'required',
+                    'integer',
+                    'min:1',
+                    'max:' . self::MAX_QUOTA,
+                ],
+
+                'tariff' => [
+                    'required',
+                    'numeric',
+                    'min:0',
+                    'max:999999999',
+                ],
+
+                'warga_tariff_mode' => [
+                    'nullable',
+                    'string',
+                    'in:free,discount',
+                ],
+
+                'warga_tariff' => $wargaTariffRules,
+
+                'category' => [
+                    'required',
+                    'string',
+                    'in:sport,seni,hiburan,event',
+                ],
             ],
+            [
+                'warga_tariff.required' => 'Nominal tarif khusus Warga Kota wajib diisi jika memilih mode Berbayar / Diskon.',
+                'warga_tariff.min' => 'Nominal tarif khusus Warga Kota minimal Rp 1. Gunakan mode Gratis (Rp 0) jika event gratis untuk Warga Kota.',
+                'warga_tariff.lte' => 'Tarif Warga Kota Mojokerto tidak boleh melebihi tarif Non-Warga.',
+            ]
+        );
+    }
 
-            'description' => [
-                'nullable',
-                'string',
-                'max:2000',
-            ],
+    /**
+     * Tentukan nominal tarif khusus Warga Kota berdasarkan mode yang dipilih.
+     */
+    private function resolveWargaTariffAmount(array $data): int|float
+    {
+        if (($data['warga_tariff_mode'] ?? 'free') !== 'discount') {
+            return 0;
+        }
 
-            'poster' => [
-                'nullable',
-                'image',
-                'mimes:jpg,jpeg,png,webp',
-                'max:2048',
-            ],
+        return $this->normalizeTariffNumber(
+            max(0.0, (float) ($data['warga_tariff'] ?? 0))
+        );
+    }
 
-            'date' => $dateRules,
+    /**
+     * Hilangkan .00 untuk nominal bilangan bulat agar rapi di input number.
+     */
+    private function normalizeTariffNumber(int|float|string $value): int|float
+    {
+        $numeric = (float) $value;
 
-            'start_time' => [
-                'required',
-                'date_format:H:i',
-            ],
-
-            'end_time' => [
-                'required',
-                'date_format:H:i',
-                'after:start_time',
-            ],
-
-            'quota' => [
-                'required',
-                'integer',
-                'min:1',
-                'max:' . self::MAX_QUOTA,
-            ],
-
-            'tariff' => [
-                'required',
-                'numeric',
-                'min:0',
-                'max:999999999',
-            ],
-
-            'category' => [
-                'required',
-                'string',
-                'in:sport,seni,hiburan,event',
-            ],
-
-        ]);
+        return fmod($numeric, 1.0) === 0.0
+            ? (int) $numeric
+            : $numeric;
     }
 
     /**
@@ -546,17 +672,19 @@ class EventController extends Controller
     }
 
     /**
-     * Tarif khusus event yang masih berlaku.
+     * Tarif khusus event yang masih berlaku untuk jenis pengunjung tertentu.
      */
     private function activeEventTariff(
-        Event $event
+        Event $event,
+        string $jenisPengunjung = 'UMUM'
     ): ?TariffReference {
         return TariffReference::query()
             ->where('event_id', $event->id)
-            ->where('jenis_pengunjung', 'UMUM')
+            ->where('jenis_pengunjung', $jenisPengunjung)
             ->where('aktif', true)
             ->whereDate('berlaku_mulai', '<=', today())
             ->orderByDesc('berlaku_mulai')
+            ->orderByDesc('id')
             ->first();
     }
 
@@ -565,11 +693,16 @@ class EventController extends Controller
      */
     private function saveEventTariff(
         Event $event,
-        int|float|string $amount
+        int|float|string $amount,
+        string $jenisPengunjung = 'UMUM'
     ): void {
-        $tariff = $this->activeEventTariff($event);
+        $tariff = $this->activeEventTariff($event, $jenisPengunjung);
 
         if ($tariff && $tariff->bookings()->exists()) {
+            if ((float) $tariff->nominal === (float) $amount) {
+                return;
+            }
+
             $tariff->update([
                 'aktif' => false,
             ]);
@@ -589,14 +722,14 @@ class EventController extends Controller
 
         TariffReference::create([
             'event_id' => $event->id,
-            'jenis_pengunjung' => 'UMUM',
+            'jenis_pengunjung' => $jenisPengunjung,
             'nominal' => $amount,
             'berlaku_mulai' => today()->toDateString(),
             'aktif' => true,
         ]);
     }
 
-        /**
+    /**
      * Hapus event beserta jadwal, tarif, dan poster.
      * Ditolak jika event sudah memiliki booking.
      */
@@ -649,5 +782,3 @@ class EventController extends Controller
             ->with('success', 'Event "' . $eventName . '" berhasil dihapus.');
     }
 }
-
-
