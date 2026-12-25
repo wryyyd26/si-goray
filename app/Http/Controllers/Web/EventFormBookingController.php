@@ -9,6 +9,7 @@ use App\Models\Identity;
 use App\Services\BookingService;
 use App\Services\FreeBookingConfirmationService;
 use App\Services\IdentityService;
+use App\Support\VisitorTicketStateResolver;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -130,11 +131,14 @@ class EventFormBookingController extends Controller
         return redirect()->route('events.booking.draft', ['booking' => $booking->id]);
     }
 
-    public function draft(Request $request, Booking $booking): View
+    public function draft(Request $request, Booking $booking, VisitorTicketStateResolver $resolver): View
     {
         abort_unless((string) $booking->user_id === (string) $request->user('web')?->id, 403);
-        $booking->load('eventSchedule.event');
+        $booking->load(['eventSchedule.event', 'qrTickets.accessLogs']);
 
-        return view('events.booking-draft', ['booking' => $booking]);
+        return view('events.booking-draft', [
+            'booking' => $booking,
+            'ticketState' => $resolver->resolve($booking),
+        ]);
     }
 }

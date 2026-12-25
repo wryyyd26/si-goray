@@ -15,6 +15,13 @@
     $remaining = max(0, (int) ($event['remaining'] ?? 0));
     $total = max(0, (int) ($event['total'] ?? 0));
     $price = $event['price'] ?? 'Gratis';
+    $priceAmount = isset($event['price_amount']) ? (float) $event['price_amount'] : null;
+    $wargaPrice = $event['warga_price'] ?? 'Gratis';
+    $wargaPriceAmount = (float) ($event['warga_price_amount'] ?? 0);
+    $wargaDiscountPercent = (int) ($event['warga_discount_percent'] ?? 0);
+    $isWargaFree = array_key_exists('is_warga_free', $event)
+        ? (bool) $event['is_warga_free']
+        : ($wargaPriceAmount <= 0);
     $eventId = $event['id'] ?? null;
 
     $schedules = $event['schedules'] ?? [];
@@ -164,14 +171,36 @@
                         <div class="ticket-price-option">
                             <div class="event-price-copy">
                                 <strong>Warga Kota Mojokerto</strong>
-                                <span>NIK Kota Mojokerto</span>
+                                <span>
+                                    @if ($isWargaFree)
+                                        NIK Kota Mojokerto &bull; Gratis
+                                    @elseif ($wargaDiscountPercent > 0)
+                                        NIK Kota Mojokerto &bull; Potongan {{ $wargaDiscountPercent }}%
+                                    @else
+                                        NIK Kota Mojokerto &bull; Tarif khusus warga
+                                    @endif
+                                </span>
                             </div>
-                            <span class="event-price-badge">Gratis</span>
+                            @if ($isWargaFree)
+                                <span class="event-price-badge event-price-badge--free">Gratis</span>
+                            @else
+                                <div class="event-price-stack">
+                                    <div class="event-price-badge-group">
+                                        @if ($wargaDiscountPercent > 0)
+                                            <span class="event-price-discount-pill">-{{ $wargaDiscountPercent }}%</span>
+                                        @endif
+                                        <span class="event-price-badge event-price-badge--discount">{{ $wargaPrice }}</span>
+                                    </div>
+                                    @if ($wargaDiscountPercent > 0 && $priceAmount !== null && $priceAmount > $wargaPriceAmount)
+                                        <span class="event-price-strike">{{ $price }}</span>
+                                    @endif
+                                </div>
+                            @endif
                         </div>
                         <div class="ticket-price-option">
                             <div class="event-price-copy">
                                 <strong>Luar Kota Mojokerto</strong>
-                                <span>NIK luar Kota Mojokerto</span>
+                                <span>NIK luar Kota Mojokerto &bull; Tarif normal</span>
                             </div>
                             <span class="event-price-badge event-price-badge--paid">{{ $price }}</span>
                         </div>
@@ -180,7 +209,7 @@
 
                 <div class="ticket-bottom">
                     <div class="event-booking-brand">
-                        <img src="{{ asset('storage/images/Logo-Maja-tix.png') }}"
+                        <img src="{{ asset('images/Logo-Maja-tix.png') }}"
                              alt="Logo MAJA-TIX" class="ticket-brand-logo" loading="lazy">
                         <div>
                             <strong>PESAN TIKET EVENT</strong>

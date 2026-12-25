@@ -23,3 +23,18 @@
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteRule ^ index.php [L]
 </IfModule>
+
+# Dukungan MIME type & CORS untuk aset 3D/AR (Android Google Scene Viewer & Apple Quick Look)
+<IfModule mod_mime.c>
+    AddType model/gltf-binary .glb
+    AddType model/gltf+json .gltf
+    AddType model/vnd.usdz+zip .usdz
+</IfModule>
+
+<IfModule mod_headers.c>
+    <FilesMatch "\.(glb|gltf|usdz)$">
+        Header set Access-Control-Allow-Origin "*"
+        Header set Accept-Ranges "bytes"
+        Header set Cache-Control "public, max-age=604800"
+    </FilesMatch>
+</IfModule>

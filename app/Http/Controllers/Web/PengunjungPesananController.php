@@ -19,7 +19,7 @@ class PengunjungPesananController extends Controller
 
         $pesanan = Booking::query()
             ->where('user_id', (string) Auth::guard('web')->id())
-            ->with(['paymentTransactions', 'qrTickets'])
+            ->with(['paymentTransactions', 'qrTickets.accessLogs', 'regularSlot', 'eventSchedule.event'])
             ->orderByDesc('created_at')
             ->paginate(10);
 

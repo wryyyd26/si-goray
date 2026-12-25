@@ -79,6 +79,11 @@
                     $timeLabel = $timeLabel ? $timeLabel . ' WIB' : 'Jam belum tersedia';
 
                     $eventId = $event->id ?? null;
+                    $wargaPrice = $event->warga_price ?? 'Gratis';
+                    $wargaDiscountPercent = (int) ($event->warga_discount_percent ?? 0);
+                    $isWargaFree = isset($event->is_warga_free)
+                        ? (bool) $event->is_warga_free
+                        : ((float) ($event->warga_price_amount ?? 0) <= 0);
                 @endphp
 
                 <article class="event-card">
@@ -127,7 +132,17 @@
 
                         <div class="event-price">
                             <h3>{{ $event->price ?? 'Harga belum tersedia' }}</h3>
-                            <span>Harga tiket</span>
+                            <span>Tarif Non-Warga / Normal</span>
+                            <div class="event-card-warga-price {{ $isWargaFree ? 'is-free' : 'is-discount' }}">
+                                @if ($isWargaFree)
+                                    Warga Kota: <strong>Gratis</strong>
+                                @else
+                                    Warga Kota: <strong>{{ $wargaPrice }}</strong>
+                                    @if ($wargaDiscountPercent > 0)
+                                        <span class="event-card-discount-tag">-{{ $wargaDiscountPercent }}%</span>
+                                    @endif
+                                @endif
+                            </div>
                         </div>
                     </div>
 

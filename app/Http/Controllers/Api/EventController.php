@@ -7,7 +7,6 @@ use App\Models\Event;
 use App\Models\TariffReference;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 
 class EventController extends Controller
 {
@@ -53,21 +52,31 @@ class EventController extends Controller
             ->orderBy('nama_event')
             ->get();
 
-        // Ambil tarif event yang aktif.
+        $eventIds = $events->pluck('id');
+
+        // Ambil tarif Non-Warga (UMUM) event yang aktif.
         $eventTariffs = TariffReference::query()
-            ->whereIn('event_id', $events->pluck('id'))
+            ->whereIn('event_id', $eventIds)
             ->where('jenis_pengunjung', 'UMUM')
             ->where('aktif', true)
             ->whereDate('berlaku_mulai', '<=', today())
             ->orderByDesc('berlaku_mulai')
             ->get()
             ->groupBy('event_id')
-            ->map(function ($tariffs) {
-                return $tariffs->first();
-            });
+            ->map(fn($tariffs) => $tariffs->first());
 
-        // Tarif umum menjadi fallback jika event tidak
-        // memiliki tarif khusus yang aktif.
+        // Ambil tarif khusus Warga Kota Mojokerto (WARGA_KOTA) event yang aktif.
+        $wargaTariffs = TariffReference::query()
+            ->whereIn('event_id', $eventIds)
+            ->where('jenis_pengunjung', 'WARGA_KOTA')
+            ->where('aktif', true)
+            ->whereDate('berlaku_mulai', '<=', today())
+            ->orderByDesc('berlaku_mulai')
+            ->get()
+            ->groupBy('event_id')
+            ->map(fn($tariffs) => $tariffs->first());
+
+        // Tarif umum menjadi fallback jika event tidak memiliki tarif khusus UMUM yang aktif.
         $defaultTariff = TariffReference::query()
             ->whereNull('event_id')
             ->where('jenis_pengunjung', 'UMUM')
@@ -78,12 +87,15 @@ class EventController extends Controller
 
         $data = $events->map(function (Event $event) use (
             $eventTariffs,
+            $wargaTariffs,
             $defaultTariff
         ) {
             $tariff = $eventTariffs->get($event->id)
                 ?? $defaultTariff;
 
-            return $this->formatEvent($event, $tariff);
+            $wargaTariff = $wargaTariffs->get($event->id);
+
+            return $this->formatEvent($event, $tariff, $wargaTariff);
         })->values();
 
         return response()->json([
@@ -147,10 +159,18 @@ class EventController extends Controller
                 ->first();
         }
 
+        $wargaTariff = TariffReference::query()
+            ->where('event_id', $event->id)
+            ->where('jenis_pengunjung', 'WARGA_KOTA')
+            ->where('aktif', true)
+            ->whereDate('berlaku_mulai', '<=', today())
+            ->orderByDesc('berlaku_mulai')
+            ->first();
+
         return response()->json([
             'success' => true,
             'message' => 'Detail event berhasil diambil.',
-            'data' => $this->formatEvent($event, $tariff),
+            'data' => $this->formatEvent($event, $tariff, $wargaTariff),
         ]);
     }
 
@@ -159,7 +179,8 @@ class EventController extends Controller
      */
     private function formatEvent(
         Event $event,
-        ?TariffReference $tariff
+        ?TariffReference $tariff,
+        ?TariffReference $wargaTariff = null
     ): array {
         $schedules = $event->schedules->map(function ($schedule) {
             $capacity = (int) $schedule->kapasitas;
@@ -188,43 +209,58 @@ class EventController extends Controller
         })->values();
 
         $total = (int) $schedules->sum('capacity');
-
         $remaining = (int) $schedules->sum('remaining');
 
         $priceAmount = $tariff
             ? (float) $tariff->nominal
             : null;
 
+        // Jika belum ada tarif WARGA_KOTA tersimpan pada event lama, default gratis (0).
+        $wargaAmount = $wargaTariff
+            ? max(0.0, (float) $wargaTariff->nominal)
+            : 0.0;
+
+        $isWargaFree = $wargaAmount <= 0;
+
+        $wargaDiscountPercent = (
+            !$isWargaFree
+            && $priceAmount !== null
+            && $priceAmount > $wargaAmount
+        )
+            ? (int) round((($priceAmount - $wargaAmount) / $priceAmount) * 100)
+            : 0;
+
         return [
             'id' => (string) $event->id,
             'title' => $event->nama_event,
             'description' => $event->deskripsi,
             'image' => $this->imageUrl($event->gambar),
-
-            // Belum ada pemetaan kategori event yang
-            // tersimpan dan digunakan secara konsisten.
             'category' => $event->category,
-
             'remaining' => $remaining,
             'total' => $total,
 
             'price' => $priceAmount === null
                 ? 'Tarif belum tersedia'
-                : 'Rp ' . number_format(
-                    $priceAmount,
-                    0,
-                    ',',
-                    '.'
-                ),
+                : ($priceAmount <= 0
+                    ? 'Gratis'
+                    : 'Rp ' . number_format($priceAmount, 0, ',', '.')),
 
             'price_amount' => $priceAmount,
+
+            // Tarif khusus Warga Kota Mojokerto (0 = Gratis, >0 = Berbayar / Potongan)
+            'warga_price' => $isWargaFree
+                ? 'Gratis'
+                : 'Rp ' . number_format($wargaAmount, 0, ',', '.'),
+            'warga_price_amount' => $wargaAmount,
+            'warga_discount_percent' => $wargaDiscountPercent,
+            'is_warga_free' => $isWargaFree,
+
             'schedules' => $schedules->all(),
         ];
     }
 
     /**
-     * Mengubah lokasi gambar menjadi URL yang bisa
-     * digunakan frontend.
+     * Mengubah lokasi gambar menjadi URL yang bisa digunakan frontend.
      */
     private function imageUrl(?string $path): string
     {

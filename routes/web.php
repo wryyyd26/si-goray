@@ -98,6 +98,11 @@ Route::get('/', function (Request $request) {
                     'remaining' => (int) ($event['remaining'] ?? 0),
                     'total' => (int) ($event['total'] ?? 0),
                     'price' => $event['price'] ?? 'Harga belum tersedia',
+                    'price_amount' => $event['price_amount'] ?? null,
+                    'warga_price' => $event['warga_price'] ?? 'Gratis',
+                    'warga_price_amount' => $event['warga_price_amount'] ?? 0,
+                    'warga_discount_percent' => (int) ($event['warga_discount_percent'] ?? 0),
+                    'is_warga_free' => (bool) ($event['is_warga_free'] ?? true),
                     'schedules' => $event['schedules'] ?? [],
                 ];
             });
@@ -384,6 +389,10 @@ Route::get('/events', function (Request $request) {
 
                     'price' => $event['price'] ?? null,
                     'price_amount' => $event['price_amount'] ?? null,
+                    'warga_price' => $event['warga_price'] ?? 'Gratis',
+                    'warga_price_amount' => $event['warga_price_amount'] ?? 0,
+                    'warga_discount_percent' => (int) ($event['warga_discount_percent'] ?? 0),
+                    'is_warga_free' => (bool) ($event['is_warga_free'] ?? true),
 
                     // PENTING: teruskan data tanggal dan jam dari API
                     'schedules' => $event['schedules'] ?? [],
@@ -574,7 +583,12 @@ Route::get('/panduan-ar', function () {
 Route::get(
     '/pengunjung/booking/{booking}/tiket',
     [VisitorQrTicketPageController::class, 'show']
-)->name('pengunjung.booking.ticket');
+)->whereUuid('booking')->name('pengunjung.booking.ticket');
+
+Route::get(
+    '/pengunjung/booking/{booking}/tiket-status',
+    [VisitorQrTicketPageController::class, 'status']
+)->whereUuid('booking')->middleware('throttle:60,1')->name('pengunjung.booking.ticket-status');
 
 /*
 |--------------------------------------------------------------------------

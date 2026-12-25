@@ -8,6 +8,7 @@ use App\Models\Identity;
 use App\Services\BookingService;
 use App\Services\FreeBookingConfirmationService;
 use App\Services\IdentityService;
+use App\Support\VisitorTicketStateResolver;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -107,12 +108,14 @@ class RegularFormBookingController extends Controller
         return redirect()->route('reguler.booking.draft', ['booking' => $booking->id]);
     }
 
-    public function draft(Request $request, Booking $booking): View
+    public function draft(Request $request, Booking $booking, VisitorTicketStateResolver $resolver): View
     {
         abort_unless((string) $booking->user_id === (string) $request->user('web')?->id, 403);
         abort_unless($booking->jenis_booking === 'REGULER', 404);
 
-        $booking->load('regularSlot');
-        return view('regular-booking-draft', compact('booking'));
+        $booking->load(['regularSlot', 'qrTickets.accessLogs']);
+        $ticketState = $resolver->resolve($booking);
+
+        return view('regular-booking-draft', compact('booking', 'ticketState'));
     }
 }
