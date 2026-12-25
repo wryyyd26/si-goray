@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Pembayaran Booking | SI-GORAY')
+@section('title', 'Pembayaran Booking | MAJA-TIX')
 
 @section('content')
 @include('components.navbar')
@@ -61,6 +61,12 @@
                                 <span class="material-symbols-rounded" aria-hidden="true">event</span>
                                 {{ $booking->jenis_booking }}
                             </span>
+                            @if ($booking->tariff?->jenis_pengunjung === 'WARGA_KOTA')
+                                <span class="payment-customer-tag" style="background:#fff7ed;border:1px solid #fdba74;color:#9a3412;">
+                                    <span class="material-symbols-rounded" aria-hidden="true">local_offer</span>
+                                    Tarif Khusus Warga Kota
+                                </span>
+                            @endif
                             <span class="payment-customer-tag payment-customer-tag-status">
                                 <span class="material-symbols-rounded" aria-hidden="true">info</span>
                                 {{ $booking->status_booking }}
@@ -95,7 +101,11 @@
                                     <span class="payment-customer-fact-icon material-symbols-rounded" aria-hidden="true">calendar_month</span>
                                     <div>
                                         <small>Tanggal Event</small>
-                                        <strong>{{ $booking->eventSchedule?->tanggal ?? '-' }}</strong>
+                                        <strong>
+                                            {{ $booking->eventSchedule?->tanggal
+                                                ? \Illuminate\Support\Carbon::parse($booking->eventSchedule->tanggal)->locale('id')->translatedFormat('d M Y')
+                                                : '-' }}
+                                        </strong>
                                     </div>
                                 </div>
                             @endif

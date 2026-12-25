@@ -33,12 +33,19 @@ class FreeBookingConfirmationService
 
             // Jangan percayai label warga ataupun nilai nominal yang dikirim frontend.
             $identity = $booking->identity;
+            $tariff = $booking->tariff;
+            $requiresEventWargaPayment = $booking->jenis_booking === 'EVENT'
+                && $tariff !== null
+                && $tariff->jenis_pengunjung === 'WARGA_KOTA'
+                && (float) $tariff->nominal > 0;
+
             if (
                 !$identity ||
                 (string) $identity->user_id !== $userId ||
                 $identity->status_warga_kota !== true ||
                 $identity->divalidasi_at === null ||
-                $booking->retribusi_diperlukan
+                $booking->retribusi_diperlukan ||
+                $requiresEventWargaPayment
             ) {
                 throw new InvalidArgumentException('Booking memerlukan validasi identitas atau retribusi.');
             }

@@ -89,30 +89,28 @@ class BookingService
             }
 
             /*
-             * 3. TENTUKAN RETRIBUSI
+             * 3 & 4. CARI TARIF AKTIF & TENTUKAN RETRIBUSI DARI BACKEND
              *
-             * Warga kota     = tidak memerlukan retribusi.
-             * Non-warga kota = memerlukan retribusi.
+             * - REGULER:
+             *   Warga Kota Mojokerto = selalu gratis (retribusi_diperlukan = false).
+             *   Non-Warga            = tarif UMUM reguler (retribusi_diperlukan = true).
+             * - EVENT:
+             *   Warga Kota Mojokerto = cek tarif khusus WARGA_KOTA untuk event ini:
+             *     - nominal > 0 -> berbayar/diskon (pakai tariff WARGA_KOTA, retribusi_diperlukan = true).
+             *     - nominal == 0 atau belum diset -> gratis (retribusi_diperlukan = false).
+             *   Non-Warga            = tarif UMUM event (fallback ke tarif UMUM default, retribusi_diperlukan = true).
              *
-             * Nilai tidak diambil dari frontend.
-             */
-            $retribusiDiperlukan =
-                !$identity->status_warga_kota;
-
-            /*
-             * 4. CARI TARIF AKTIF
-             *
-             * Booking REGULER menggunakan tarif umum.
-             * Booking EVENT mencari tarif khusus event,
-             * kemudian menggunakan tarif umum sebagai fallback.
+             * Nilai tarif dan retribusi selalu ditentukan backend, tidak pernah dari frontend.
              */
             $tariffQuery = TariffReference::query()
                 ->where('jenis_pengunjung', 'UMUM')
                 ->where('aktif', true)
                 ->whereDate('berlaku_mulai', '<=', today());
 
-            if ($jenisBooking === 'EVENT') {
+            $tariff = null;
+            $retribusiDiperlukan = !$identity->status_warga_kota;
 
+            if ($jenisBooking === 'EVENT') {
                 $scheduleForTariff = EventSchedule::query()
                     ->find($data['event_schedule_id'] ?? null);
 
@@ -122,30 +120,53 @@ class BookingService
                     );
                 }
 
-                $tariff = (clone $tariffQuery)
-                    ->where(
-                        'event_id',
-                        $scheduleForTariff->event_id
-                    )
-                    ->orderByDesc('berlaku_mulai')
-                    ->first();
+                if ($identity->status_warga_kota === true) {
+                    $wargaEventTariff = TariffReference::query()
+                        ->where('event_id', $scheduleForTariff->event_id)
+                        ->where('jenis_pengunjung', 'WARGA_KOTA')
+                        ->where('aktif', true)
+                        ->whereDate('berlaku_mulai', '<=', today())
+                        ->orderByDesc('berlaku_mulai')
+                        ->orderByDesc('id')
+                        ->first();
+
+                    if ($wargaEventTariff) {
+                        $tariff = $wargaEventTariff;
+                        $retribusiDiperlukan = ((float) $wargaEventTariff->nominal) > 0;
+                    } else {
+                        $retribusiDiperlukan = false;
+                    }
+                }
+
+                if (!$tariff) {
+                    $tariff = (clone $tariffQuery)
+                        ->where(
+                            'event_id',
+                            $scheduleForTariff->event_id
+                        )
+                        ->orderByDesc('berlaku_mulai')
+                        ->orderByDesc('id')
+                        ->first();
+                }
 
                 if (!$tariff) {
                     $tariff = (clone $tariffQuery)
                         ->whereNull('event_id')
                         ->orderByDesc('berlaku_mulai')
+                        ->orderByDesc('id')
                         ->first();
                 }
             } else {
                 $tariff = (clone $tariffQuery)
                     ->whereNull('event_id')
                     ->orderByDesc('berlaku_mulai')
+                    ->orderByDesc('id')
                     ->first();
             }
 
             if (!$tariff) {
                 throw new InvalidArgumentException(
-                    'Tarif aktif untuk pengunjung UMUM tidak ditemukan.'
+                    'Tarif aktif untuk pengunjung tidak ditemukan.'
                 );
             }
 

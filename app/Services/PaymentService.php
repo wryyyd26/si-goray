@@ -63,9 +63,16 @@ class PaymentService
                 );
             }
 
+            $wargaPaidEvent = $booking->identity->status_warga_kota === true
+                && $booking->jenis_booking === 'EVENT'
+                && $booking->retribusi_diperlukan
+                && $booking->tariff !== null
+                && $booking->tariff->jenis_pengunjung === 'WARGA_KOTA'
+                && (float) $booking->tariff->nominal > 0;
+
             if (
                 !$booking->retribusi_diperlukan ||
-                $booking->identity->status_warga_kota
+                ($booking->identity->status_warga_kota && !$wargaPaidEvent)
             ) {
                 throw new InvalidArgumentException(
                     'Booking ini tidak memerlukan pembayaran.'
